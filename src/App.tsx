@@ -2,6 +2,7 @@ import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from 
 import { IRefPhaserGame, PhaserGame } from './PhaserGame';
 import type { CapsuleCabin } from './game/scenes/CapsuleCabin';
 import { MuseumExperience } from './game/components/MuseumExperience';
+import { NeonCity } from './game/components/NeonCity';
 
 type Phase = 'briefing' | 'access' | 'capsule' | 'in-transit' | 'museum';
 const ARCHIVE_TRANSMISSION = '“The past is not behind us. It is a place we can still visit — and the future is waiting to be written.”';
@@ -67,8 +68,9 @@ function App() {
     const recoverMemory = (id: string) => setRecoveredMemories(current => current.includes(id) ? current : [...current, id]);
 
     return (
-        <main className={`mission-shell${phase === 'museum' ? ' is-exploring' : ''}`}>
+        <main className={`mission-shell${phase === 'museum' ? ' is-exploring' : ''}${phase === 'access' ? ' is-access' : ''}`}>
             <div className="game-art" aria-hidden="true"><PhaserGame ref={phaserRef} /></div>
+            {phase === 'access' && <NeonCity />}
             <div className="grain" aria-hidden="true" />
             <header className="topbar">
                 <a className="wordmark" href="#top" aria-label="Chronicle Archive home">

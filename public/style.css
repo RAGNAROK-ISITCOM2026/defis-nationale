@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap');
 
 :root { font-family: 'DM Sans', sans-serif; color: #eee9df; background: #101619; font-synthesis: none; text-rendering: optimizeLegibility; }
 * { box-sizing: border-box; }
@@ -298,4 +298,54 @@ form input:focus { border-color: #cbb17d; outline: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+
+/* ── Neon city access screen ─────────────────────────────────────────── */
+.neon-city { position: absolute; z-index: -1; inset: 0; overflow: hidden; animation: city-fade 1s ease-out both; }
+.neon-city svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nc-live { will-change: transform; }
+.neon-city-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 70% at 50% 52%, #07061a99 0, #07061a40 45%, transparent 70%), linear-gradient(#07061acc, transparent 22%, transparent 80%, #07061ae6); }
+.nc-star { animation: nc-twinkle 3.6s ease-in-out infinite alternate; }
+
+.is-access .grain { opacity: .08; }
+
+.is-access .topbar { border-bottom-color: #b98cff1f; background: linear-gradient(#07061acc, transparent); }
+.is-access .wordmark-seal { border-color: #ffb347aa; color: #ffcf7a; box-shadow: 0 0 18px #ff9a4a44, inset 0 0 12px #ff9a4a22; }
+.is-access .topbar-status i, .is-access .signal-dot { background: #62e3ff; box-shadow: 0 0 10px #62e3ffcc; }
+.is-access .bottom-bar, .is-access .side-index { color: #a99bd0; }
+
+.is-access .access-card { position: relative; width: 480px; padding: 28px 32px 24px; border: 1px solid #ffb34766; border-radius: 16px; background: linear-gradient(160deg, #1d1342d9, #0c0920e6 55%, #1a0f33e0); box-shadow: 0 0 0 1px #62e3ff14, 0 0 40px #ff8a3d33, 0 0 120px #7b4dff2e, 0 30px 90px #000a, inset 0 1px 0 #ffffff14; backdrop-filter: blur(8px); overflow: hidden; }
+.is-access .access-card::before { position: absolute; inset: 0; border-radius: inherit; background: repeating-linear-gradient(0deg, #ffffff05 0 1px, transparent 1px 3px); content: ''; pointer-events: none; }
+.is-access .access-card::after { position: absolute; top: 0; left: 12%; right: 12%; height: 2px; background: linear-gradient(90deg, transparent, #ffb347, #ffd98a, #ffb347, transparent); box-shadow: 0 0 14px #ff9a4a; content: ''; }
+.is-access .eyebrow { color: #ffb347; }
+.is-access .eyebrow-line { background: #ffb347; box-shadow: 0 0 6px #ff9a4a; }
+.is-access .briefing-copy { border-left: 2px solid #62e3ff; border-radius: 0 10px 10px 0; background: linear-gradient(90deg, #62e3ff14, #7b4dff0a); }
+.is-access .transmission-label { color: #62e3ff; }
+.is-access .transmission-text { color: #f1eaff; }
+.is-access .transmission-byline { color: #a99bd0; }
+.is-access .section-rule { color: #ffb347; }
+.is-access .section-rule i { background: linear-gradient(90deg, #ffb34766, transparent); }
+.is-access .access-card h2 { font: 700 21px/1.3 'Orbitron', 'DM Sans', sans-serif; letter-spacing: .02em; color: #fff3df; text-shadow: 0 0 18px #ff9a4a66; }
+.is-access .form-hint { color: #b4a8d6; }
+.is-access form label { color: #c9b8f5; }
+.is-access form input { height: 46px; padding: 0 14px; border: 1px solid #8f7bd855; border-radius: 10px; background: #08061acc; color: #fff6e6; transition: border-color .2s, box-shadow .2s, background .2s; }
+.is-access form input::placeholder { color: #7a6fa3; }
+.is-access form input:hover { border-color: #8f7bd8aa; }
+.is-access form input:focus { border-color: #ffb347; background: #120c2ccc; box-shadow: 0 0 0 3px #ff9a4a26, 0 0 22px #ff9a4a33; }
+.is-access .form-error { color: #ff8f8f; }
+.is-access .form-submit { margin-top: 20px; min-height: 50px; border: 0; border-radius: 10px; background: linear-gradient(90deg, #ff7b3a, #ffb347 55%, #ffd98a); color: #1a0c22; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 0 24px #ff8a3d66, 0 8px 24px #0007; transition: transform .2s ease, box-shadow .2s ease, filter .2s ease; }
+.is-access .form-submit:hover { background: linear-gradient(90deg, #ff7b3a, #ffb347 55%, #ffd98a); color: #1a0c22; filter: brightness(1.08); box-shadow: 0 0 36px #ff8a3daa, 0 10px 28px #0008; }
+.is-access .form-submit:focus-visible { outline-color: #62e3ff; }
+.is-access .privacy-note { color: #9a8fc0; }
+.is-access .privacy-note span { color: #62e3ff; }
+
+@keyframes city-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nc-twinkle { from { opacity: .25; } to { opacity: 1; } }
+
+@media (max-width: 760px) {
+  .is-access .access-card { width: 100%; padding: 20px 18px; border-radius: 12px; }
+  .is-access .access-card h2 { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nc-train { display: none; }
 }
