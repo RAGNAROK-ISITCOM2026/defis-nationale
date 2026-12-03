@@ -1,102 +1,113 @@
-import { Scene } from 'phaser';
+import { BlendModes, Scene } from 'phaser';
 import { EventBus } from '../EventBus';
 
-/** A quiet first-person capsule cockpit: the traveller faces the archive window. */
+type Streak = { angle: number; dist: number; speed: number; color: number; width: number };
+
+const COLORS = [0x62e3ff, 0xffb347, 0xb98cff, 0xffd98a, 0xff7b3a];
+
+/** Neon chronocapsule: a warp tunnel of light streaks over a glowing horizon grid. */
 export class CapsuleCabin extends Scene {
-    private stars: Phaser.GameObjects.Arc[] = [];
-    private coordinate!: Phaser.GameObjects.Text;
+    private streaks: Streak[] = [];
+    private warp!: Phaser.GameObjects.Graphics;
+    private grid!: Phaser.GameObjects.Graphics;
+    private rings: Phaser.GameObjects.Arc[] = [];
+    private warpFactor = 1;
+    private gridOffset = 0;
+    private reducedMotion = false;
 
     constructor() { super('CapsuleCabin'); }
 
     create() {
         const { width, height } = this.scale;
-        this.cameras.main.setBackgroundColor('#101619');
+        this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.warpFactor = 1;
+        this.streaks = [];
+        this.rings = [];
+        this.cameras.main.setBackgroundColor('#07061a');
 
-        const cabin = this.add.graphics();
-        cabin.fillGradientStyle(0x253438, 0x192427, 0x111719, 0x101619, 0.8, 0.72, 0.9, 1);
-        cabin.fillRect(0, 0, width, height);
+        const sky = this.add.graphics();
+        sky.fillGradientStyle(0x07061a, 0x07061a, 0x2a1450, 0x2a1450, 1, 1, 1, 1);
+        sky.fillRect(0, 0, width, height * 0.62);
+        sky.fillGradientStyle(0x2a1450, 0x2a1450, 0x0a0618, 0x0a0618, 1, 1, 1, 1);
+        sky.fillRect(0, height * 0.62, width, height * 0.38);
 
-        // Wide, curved viewport and its engraved brass instrument rings.
-        const cx = width * 0.77;
-        const cy = height * 0.44;
-        const window = this.add.graphics();
-        window.fillStyle(0x111b20, 0.92);
-        window.fillEllipse(cx, cy, 610, 560);
-        window.lineStyle(18, 0x252c2a, 1);
-        window.strokeEllipse(cx, cy, 638, 588);
-        window.lineStyle(2, 0xc8ac78, 0.46);
-        window.strokeEllipse(cx, cy, 610, 560);
-        window.lineStyle(1, 0xe1d2b2, 0.16);
-        window.strokeEllipse(cx, cy, 574, 524);
+        // Horizon glow behind the tunnel mouth.
+        const cx = width / 2;
+        const cy = height * 0.48;
+        for (let i = 6; i > 0; i--) this.add.circle(cx, cy, 60 + i * 55, i % 2 ? 0xff7b3a : 0x7b4dff, 0.035);
 
-        const horizon = this.add.graphics();
-        horizon.lineStyle(1, 0x9bb5b0, 0.25);
-        horizon.lineBetween(cx - 278, cy + 70, cx + 278, cy + 70);
-        horizon.lineStyle(1, 0x9bb5b0, 0.1);
-        horizon.lineBetween(cx - 245, cy + 105, cx + 245, cy + 105);
-        horizon.lineBetween(cx - 185, cy + 140, cx + 185, cy + 140);
-
-        // A few quiet stars keep the window alive without competing with the controls.
-        for (let i = 0; i < 34; i++) {
-            const x = cx - 265 + ((i * 83) % 530);
-            const y = cy - 225 + ((i * 47) % 245);
-            const star = this.add.circle(x, y, i % 7 === 0 ? 2 : 1, 0xf1dfb6, 0.35);
-            this.stars.push(star);
-            this.tweens.add({ targets: star, alpha: 0.08, duration: 1700 + (i % 5) * 450, yoyo: true, repeat: -1, delay: i * 53 });
+        // Concentric portal rings that pulse outward.
+        for (let i = 0; i < 4; i++) {
+            const ring = this.add.circle(cx, cy, 90, 0x000000, 0).setStrokeStyle(2, i % 2 ? 0x62e3ff : 0xffb347, 0.5);
+            this.rings.push(ring);
+            if (!this.reducedMotion) {
+                this.tweens.add({ targets: ring, scale: 6, alpha: 0, duration: 4800, delay: i * 1200, repeat: -1, ease: 'Quad.easeIn' });
+            }
         }
 
-        const instruments = this.add.graphics();
-        instruments.fillStyle(0x0c1214, 0.76);
-        instruments.fillRoundedRect(0, height * 0.79, width, height * 0.21, 28);
-        instruments.lineStyle(1, 0xcab17d, 0.22);
-        instruments.lineBetween(0, height * 0.79, width, height * 0.79);
-        instruments.fillStyle(0x172124, 0.95);
-        instruments.fillRoundedRect(width * 0.05, height * 0.83, width * 0.9, 90, 12);
-        instruments.lineStyle(1, 0xcab17d, 0.18);
-        instruments.strokeRoundedRect(width * 0.05, height * 0.83, width * 0.9, 90, 12);
+        this.grid = this.add.graphics();
+        this.warp = this.add.graphics().setBlendMode(BlendModes.ADD);
 
-        const mono = { fontFamily: 'monospace', fontSize: '12px', color: '#c8ad78', letterSpacing: 2 };
-        this.add.text(width * 0.085, height * 0.855, 'CHRONOCAPSULE  /  TEMPORAL NAVIGATION', mono).setAlpha(0.76);
-        this.coordinate = this.add.text(width * 0.085, height * 0.895, 'CURRENT COORDINATE  ·  PARIS 2026', {
-            fontFamily: 'monospace', fontSize: '16px', color: '#e7e0d2', letterSpacing: 1
-        });
-        this.add.text(width * 0.91, height * 0.875, 'SYSTEMS  ●  NOMINAL', {
-            ...mono, fontSize: '10px', color: '#a8b88b'
-        }).setOrigin(1, 0.5);
-
-        // Seated traveller silhouette and luminous field tablet, viewed from behind.
-        const traveller = this.add.graphics();
-        traveller.fillStyle(0x0b1012, 0.93);
-        traveller.fillEllipse(cx + 15, height * 0.765, 176, 158);
-        traveller.fillCircle(cx + 10, height * 0.65, 38);
-        traveller.lineStyle(2, 0xc5a974, 0.38);
-        traveller.strokeCircle(cx + 10, height * 0.65, 38);
-        traveller.lineStyle(1, 0xe3cb91, 0.55);
-        traveller.strokeRoundedRect(cx - 50, height * 0.765, 100, 63, 7);
-        traveller.fillStyle(0xc6ae7e, 0.08);
-        traveller.fillRoundedRect(cx - 50, height * 0.765, 100, 63, 7);
-        traveller.lineStyle(1, 0xc6ae7e, 0.35);
-        traveller.lineBetween(cx - 38, height * 0.785, cx + 38, height * 0.785);
+        for (let i = 0; i < 170; i++) this.streaks.push(this.spawn(true));
 
         EventBus.emit('current-scene-ready', this);
     }
 
-    beginTravel(year: number) {
+    private spawn(anywhere = false): Streak {
+        return {
+            angle: Math.random() * Math.PI * 2,
+            dist: anywhere ? 20 + Math.random() * 900 : 10 + Math.random() * 40,
+            speed: 0.4 + Math.random() * 1.2,
+            color: COLORS[Math.floor(Math.random() * COLORS.length)],
+            width: Math.random() > 0.85 ? 2.5 : 1.2
+        };
+    }
+
+    update(_time: number, delta: number) {
+        const { width, height } = this.scale;
+        const cx = width / 2;
+        const cy = height * 0.48;
+        const dt = Math.min(delta, 50) / 16.67;
+        const motion = this.reducedMotion ? 0.15 : 1;
+
+        // Synthwave floor: perspective lines plus horizontal bands that scroll toward the viewer.
+        const horizon = height * 0.62;
+        this.gridOffset = (this.gridOffset + 0.012 * dt * this.warpFactor * motion) % 1;
+        this.grid.clear();
+        for (let i = -14; i <= 14; i++) {
+            this.grid.lineStyle(1.5, 0xb98cff, 0.28);
+            this.grid.lineBetween(cx + i * 18, horizon, cx + i * 150, height);
+        }
+        for (let k = 0; k < 12; k++) {
+            const t = (k + this.gridOffset) / 12;
+            const y = horizon + (height - horizon) * t * t;
+            this.grid.lineStyle(1.5, 0xff7b3a, 0.12 + t * 0.4);
+            this.grid.lineBetween(0, y, width, y);
+        }
+        this.grid.lineStyle(2, 0xffb347, 0.8);
+        this.grid.lineBetween(0, horizon, width, horizon);
+
+        // Warp streaks accelerate as they leave the centre.
+        this.warp.clear();
+        for (const s of this.streaks) {
+            const step = s.speed * (1 + s.dist / 120) * dt * this.warpFactor * motion;
+            s.dist += step;
+            if (s.dist > 1100) Object.assign(s, this.spawn());
+            const tail = Math.max(4, step * (this.warpFactor > 1 ? 9 : 5));
+            const x1 = cx + Math.cos(s.angle) * s.dist;
+            const y1 = cy + Math.sin(s.angle) * s.dist;
+            const x0 = cx + Math.cos(s.angle) * (s.dist - tail);
+            const y0 = cy + Math.sin(s.angle) * (s.dist - tail);
+            this.warp.lineStyle(s.width, s.color, Math.min(0.9, s.dist / 320));
+            this.warp.lineBetween(x0, y0, x1, y1);
+        }
+    }
+
+    beginTravel(_year: number) {
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        this.coordinate.setText(`ARRIVAL COORDINATE  ·  ${year}`);
-        this.cameras.main.flash(reducedMotion ? 80 : 450, 221, 196, 143);
-        this.tweens.add({
-            targets: this.cameras.main,
-            zoom: reducedMotion ? 1.02 : 1.14,
-            duration: reducedMotion ? 80 : 850,
-            ease: 'Sine.easeInOut',
-            onComplete: () => this.tweens.add({
-                targets: this.cameras.main,
-                zoom: 1,
-                duration: reducedMotion ? 80 : 700,
-                ease: 'Sine.easeInOut'
-            })
-        });
-        this.tweens.add({ targets: this.stars, x: '+=240', alpha: 0.1, duration: reducedMotion ? 100 : 1450, ease: 'Sine.easeIn' });
+        this.cameras.main.flash(reducedMotion ? 80 : 500, 255, 190, 120);
+        if (reducedMotion) return;
+        this.tweens.addCounter({ from: 1, to: 14, duration: 1500, ease: 'Cubic.easeIn', onUpdate: tw => { this.warpFactor = tw.getValue() ?? 1; } });
+        this.tweens.add({ targets: this.cameras.main, zoom: 1.12, duration: 1600, ease: 'Sine.easeIn' });
     }
 }

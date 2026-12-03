@@ -1,100 +1,142 @@
+export type Category = 'TECHNOLOGY & AI' | 'MEDICINE & BIOTECH' | 'SPACE & ASTRONOMY' | 'PHYSICS' | 'FUTURES';
+
 export interface TimelineEvent {
     id: string;
     year: number;
+    /** Shown instead of `year` when an achievement spans several years. */
+    yearLabel?: string;
     title: string;
-    category: string;
+    category: Category;
     description: string;
     detail: string;
     kind: 'documented' | 'imagined';
     source?: string;
-    x: number;
-    y: number;
 }
 
-/** Historical entries are sourced; entries after the present are explicitly imagined. */
+export const CATEGORIES: Category[] = ['TECHNOLOGY & AI', 'MEDICINE & BIOTECH', 'SPACE & ASTRONOMY', 'PHYSICS', 'FUTURES'];
+
+/**
+ * Major technological and scientific achievements, 2006–2026, followed by
+ * three clearly labelled imagined future chapters. Order = walking order in the museum.
+ */
 export const TIMELINE_EVENTS: TimelineEvent[] = [
+    // ── Gallery 1 · The Digital Dawn ──────────────────────────────────
     {
-        id: 'first-signal', year: 2006, title: 'A first signal goes public', category: 'CONNECTION',
-        description: 'A tiny message starts a very large conversation.',
-        detail: 'Jack Dorsey sent the first post on the service then called Twttr. A new kind of public, real-time conversation had begun.',
-        kind: 'documented', source: 'https://blog.x.com/en/company/nine-years-and-counting', x: 5, y: 38
+        id: 'aws', year: 2006, title: 'Amazon Web Services and the rise of the cloud', category: 'TECHNOLOGY & AI',
+        description: 'Computing power becomes something you rent, not something you own.',
+        detail: 'AWS launched storage (S3) and compute (EC2) services that anyone could rent by the hour. Start-ups no longer needed their own data centres, and cloud computing became the foundation of the modern internet.',
+        kind: 'documented', source: 'https://en.wikipedia.org/wiki/Amazon_Web_Services'
     },
     {
-        id: 'pocket-computer', year: 2007, title: 'The pocket becomes a portal', category: 'INVENTION',
-        description: 'Touchscreens bring the internet into everyday life.',
-        detail: 'Apple introduced iPhone as a phone, music player, and internet communicator in one touchscreen device.',
-        kind: 'documented', source: 'https://www.apple.com/newsroom/2007/01/09Apple-Reinvents-the-Phone-with-iPhone/', x: 12, y: 27
+        id: 'iphone', year: 2007, title: 'Introduction of the iPhone', category: 'TECHNOLOGY & AI',
+        description: 'The pocket becomes a portal to the internet.',
+        detail: 'Apple introduced the iPhone as a phone, music player and internet communicator in one multi-touch device, setting the template for the modern smartphone.',
+        kind: 'documented', source: 'https://www.apple.com/newsroom/2007/01/09Apple-Reinvents-the-Phone-with-iPhone/'
     },
     {
-        id: 'higgs', year: 2012, title: 'A missing piece of the universe', category: 'DISCOVERY',
-        description: 'The Higgs boson is observed at CERN.',
-        detail: 'ATLAS and CMS announced a new particle consistent with the long-sought Higgs boson, confirming a key part of our picture of matter.',
-        kind: 'documented', source: 'https://home.cern/science/physics/higgs-boson/', x: 19, y: 43
+        id: 'bitcoin', year: 2008, title: 'Bitcoin: decentralized digital currency', category: 'TECHNOLOGY & AI',
+        description: 'Money that no bank or government controls.',
+        detail: 'The pseudonymous Satoshi Nakamoto published the Bitcoin white paper, describing a peer-to-peer electronic cash system secured by a public ledger: the blockchain. The network went live in January 2009.',
+        kind: 'documented', source: 'https://bitcoin.org/bitcoin.pdf'
     },
     {
-        id: 'paris-agreement', year: 2015, title: 'A promise shared across borders', category: 'PLANET',
-        description: 'Countries agree to work together on climate change.',
-        detail: 'The Paris Agreement was adopted by 195 parties. It set a shared direction for limiting warming and strengthening climate action.',
-        kind: 'documented', source: 'https://unfccc.int/process-and-meetings/the-paris-agreement', x: 26, y: 30
+        id: 'kepler', year: 2009, title: 'Kepler Space Telescope launched', category: 'SPACE & ASTRONOMY',
+        description: 'A telescope built to find worlds around other stars.',
+        detail: 'NASA’s Kepler watched more than 150,000 stars for tiny dips in brightness caused by passing planets. It confirmed thousands of exoplanets and showed that planets are common in our galaxy.',
+        kind: 'documented', source: 'https://en.wikipedia.org/wiki/Kepler_space_telescope'
     },
     {
-        id: 'black-hole', year: 2019, title: 'The unseen gets an image', category: 'DISCOVERY',
-        description: 'A planet-sized telescope array images a black hole’s shadow.',
-        detail: 'The Event Horizon Telescope collaboration revealed the first direct visual evidence of a supermassive black hole and its shadow in galaxy M87.',
-        kind: 'documented', source: 'https://eventhorizontelescope.org/press-release-april-10-2019-astronomers-capture-first-image-black-hole', x: 33, y: 41
+        id: 'higgs', year: 2012, title: 'Higgs boson discovered at CERN', category: 'PHYSICS',
+        description: 'The missing piece of the Standard Model is found.',
+        detail: 'The ATLAS and CMS experiments at the Large Hadron Collider announced a new particle consistent with the Higgs boson, confirming how fundamental particles acquire mass.',
+        kind: 'documented', source: 'https://home.cern/science/physics/higgs-boson'
     },
     {
-        id: 'mrna', year: 2020, title: 'A new platform answers an urgent call', category: 'MEDICINE',
-        description: 'mRNA vaccines move from decades of research to pandemic response.',
-        detail: 'Earlier discoveries about modified mRNA enabled effective COVID-19 vaccines to be developed and approved in 2020.',
-        kind: 'documented', source: 'https://www.nobelprize.org/prizes/medicine/2023/advanced-information/', x: 40, y: 25
+        id: 'crispr', year: 2012, title: 'CRISPR gene editing', category: 'MEDICINE & BIOTECH',
+        description: 'Precise scissors for DNA.',
+        detail: 'Jennifer Doudna and Emmanuelle Charpentier showed in 2012 that CRISPR-Cas9 can be programmed to cut DNA at chosen locations, making it possible to modify genes and correct mutations. Its medical applications grew rapidly in the years that followed.',
+        kind: 'documented', source: 'https://en.wikipedia.org/wiki/CRISPR_gene_editing'
     },
     {
-        id: 'malaria-vaccine', year: 2021, title: 'A first vaccine against malaria', category: 'MEDICINE',
-        description: 'WHO recommends a malaria vaccine for children.',
-        detail: 'WHO recommended the RTS,S malaria vaccine for children in regions with moderate to high malaria transmission.',
-        kind: 'documented', source: 'https://www.who.int/news-room/questions-and-answers/item/q-a-on-rts-s-malaria-vaccine', x: 47, y: 40
+        id: 'gans', year: 2014, title: 'Generative Adversarial Networks (GANs)', category: 'TECHNOLOGY & AI',
+        description: 'Two neural networks compete, and machines learn to create.',
+        detail: 'Ian Goodfellow and colleagues introduced GANs: a generator that creates images and a discriminator that judges them. The approach opened the era of AI-generated images.',
+        kind: 'documented', source: 'https://arxiv.org/abs/1406.2661'
     },
     {
-        id: 'webb', year: 2022, title: 'A deeper look into the cosmos', category: 'SPACE',
-        description: 'The James Webb Space Telescope releases its first images.',
-        detail: 'Webb’s first images revealed galaxies, stars, and planetary atmospheres in unprecedented infrared detail.',
-        kind: 'documented', source: 'https://science.nasa.gov/mission/webb/webbs-first-images/', x: 54, y: 28
+        id: 'bicep2', year: 2014, title: 'BICEP2: a possible Big Bang signal (later debunked)', category: 'PHYSICS',
+        description: 'A thrilling claim, and a lesson in scientific caution.',
+        detail: 'The BICEP2 team announced a possible signature of primordial gravitational waves from cosmic inflation. Later analysis with Planck data showed the signal was largely caused by galactic dust. It is a scientific event worth remembering, not a confirmed discovery.',
+        kind: 'documented', source: 'https://en.wikipedia.org/wiki/BICEP_and_Keck_Array'
+    },
+    // ── Gallery 2 · The Intelligence Age ─────────────────────────────
+    {
+        id: 'alphago', year: 2016, title: 'AlphaGo defeats Lee Sedol', category: 'TECHNOLOGY & AI',
+        description: 'A machine masters the most complex board game.',
+        detail: 'DeepMind’s AlphaGo beat world champion Lee Sedol 4–1 at Go, a game long thought to need human intuition. Its famous “Move 37” surprised professional players.',
+        kind: 'documented', source: 'https://en.wikipedia.org/wiki/AlphaGo_versus_Lee_Sedol'
     },
     {
-        id: 'crispr-therapy', year: 2023, title: 'Editing a path to treatment', category: 'MEDICINE',
-        description: 'The first FDA-approved CRISPR therapy reaches patients.',
-        detail: 'The FDA approved Casgevy, the first treatment using CRISPR/Cas9 gene editing, for sickle cell disease.',
-        kind: 'documented', source: 'https://www.fda.gov/news-events/press-announcements/fda-approves-first-gene-therapies-treat-patients-sickle-cell-disease', x: 61, y: 43
+        id: 'transformer', year: 2017, title: 'Transformer architecture introduced', category: 'TECHNOLOGY & AI',
+        description: '“Attention Is All You Need.”',
+        detail: 'Researchers at Google introduced the Transformer, a neural network built on attention. It became the foundation for almost every modern language model.',
+        kind: 'documented', source: 'https://arxiv.org/abs/1706.03762'
     },
     {
-        id: 'ai-act', year: 2024, title: 'A rulebook for responsible AI', category: 'SHARED FUTURE',
-        description: 'The EU AI Act enters into force.',
-        detail: 'The European Union’s AI Act established a common, risk-based framework for artificial intelligence across member states.',
-        kind: 'documented', source: 'https://commission.europa.eu/news-and-media/news/ai-act-enters-force-2024-08-01_en', x: 68, y: 28
+        id: 'twisted-graphene', year: 2018, title: 'Superconductivity in magic-angle twisted graphene', category: 'PHYSICS',
+        description: 'Twist two sheets of carbon, and electricity flows without resistance.',
+        detail: 'Pablo Jarillo-Herrero’s team at MIT found that two layers of graphene twisted at about 1.1° become superconducting. The discovery launched the field of “twistronics”.',
+        kind: 'documented', source: 'https://en.wikipedia.org/wiki/Twistronics'
     },
     {
-        id: 'nuit-2026', year: 2026, title: 'One night, one human museum', category: 'YOUR MISSION',
-        description: 'The 20th Nuit de l’Info invites teams to imagine a museum of human achievement.',
-        detail: 'This is your expedition’s present. You and your crew are looking back twenty years and forward twenty more to collect the ideas that help humanity grow.',
-        kind: 'documented', source: 'https://www.nuitdelinfo.com/', x: 75, y: 42
+        id: 'mrna', year: 2020, title: 'mRNA COVID-19 vaccines', category: 'MEDICINE & BIOTECH',
+        description: 'Decades of research answer an urgent call.',
+        detail: 'Earlier discoveries about modified mRNA enabled highly effective COVID-19 vaccines to be designed, tested and approved within a year of the pandemic beginning.',
+        kind: 'documented', source: 'https://www.nobelprize.org/prizes/medicine/2023/advanced-information/'
     },
     {
-        id: 'neighborhood-grids', year: 2030, title: 'The neighbourhood power loop', category: 'ENERGY',
+        id: 'alphafold', year: 2021, title: 'AlphaFold predicts protein structures', category: 'MEDICINE & BIOTECH',
+        description: 'A 50-year-old biology problem, largely solved.',
+        detail: 'DeepMind announced AlphaFold 2 in 2020 and published its landmark paper in 2021. It predicts the 3D shape of proteins from their amino-acid sequence with near-experimental accuracy.',
+        kind: 'documented', source: 'https://www.nature.com/articles/s41586-021-03819-2'
+    },
+    {
+        id: 'jwst', year: 2021, title: 'James Webb Space Telescope launched', category: 'SPACE & ASTRONOMY',
+        description: 'The deepest infrared eye ever sent to space.',
+        detail: 'Webb launched in December 2021 and released its first scientific images in July 2022, revealing early galaxies, star nurseries and exoplanet atmospheres.',
+        kind: 'documented', source: 'https://en.wikipedia.org/wiki/James_Webb_Space_Telescope'
+    },
+    {
+        id: 'chatgpt', year: 2022, title: 'ChatGPT released', category: 'TECHNOLOGY & AI',
+        description: 'Conversational AI reaches hundreds of millions of people.',
+        detail: 'OpenAI released ChatGPT in November 2022. It became one of the fastest-growing consumer applications in history and brought large language models into everyday life.',
+        kind: 'documented', source: 'https://en.wikipedia.org/wiki/ChatGPT'
+    },
+    {
+        id: 'ai-agents', year: 2024, yearLabel: '2024–26', title: 'Rise of autonomous AI agents', category: 'TECHNOLOGY & AI',
+        description: 'AI moves from answering questions to completing tasks.',
+        detail: 'Between 2024 and 2026, AI systems began planning multi-step work, using tools, writing and running code, and operating software on people’s behalf.',
+        kind: 'documented', source: 'https://en.wikipedia.org/wiki/Intelligent_agent'
+    },
+    // ── Gallery 3 · The Futures Wing (imagined) ──────────────────────
+    {
+        id: 'neighborhood-grids', year: 2030, title: 'The neighbourhood power loop', category: 'FUTURES',
         description: 'Blocks share locally stored clean energy.',
-        detail: 'In this imagined chapter, homes, schools, and workshops pass spare solar power to nearby neighbours through a community grid.',
-        kind: 'imagined', x: 82, y: 27
+        detail: 'In this imagined chapter, homes, schools and workshops pass spare solar power to nearby neighbours through a community grid.',
+        kind: 'imagined'
     },
     {
-        id: 'living-coastlines', year: 2038, title: 'Coastlines learn to breathe again', category: 'RESTORATION',
+        id: 'living-coastlines', year: 2038, title: 'Coastlines learn to breathe again', category: 'FUTURES',
         description: 'Communities restore wetlands as living coastal protection.',
-        detail: 'This future memory imagines cities working with wetlands, reefs, and local knowledge to protect shorelines and bring habitats back.',
-        kind: 'imagined', x: 89, y: 42
+        detail: 'This future memory imagines cities working with wetlands, reefs and local knowledge to protect shorelines and bring habitats back.',
+        kind: 'imagined'
     },
     {
-        id: 'human-archive', year: 2046, title: 'The Human Archive opens', category: 'THE MUSEUM',
+        id: 'human-archive', year: 2046, title: 'The Human Archive opens', category: 'FUTURES',
         description: 'A museum gathers the ideas that helped humanity move forward.',
-        detail: 'This is the future you glimpsed: a living museum where inventions, discoveries, brave experiments, and everyday acts of care are kept for everyone.',
-        kind: 'imagined', x: 96, y: 28
+        detail: 'This is the future you glimpsed: a living museum where inventions, discoveries, brave experiments and everyday acts of care are kept for everyone.',
+        kind: 'imagined'
     }
 ];
+
+export const yearText = (event: TimelineEvent) => event.yearLabel ?? String(event.year);
