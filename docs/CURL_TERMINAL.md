@@ -1,0 +1,438 @@
+# Terminal version — "curl-moi ça"
+
+How Chronicle Archive answers `curl` with an 80-column text app at the same URL
+where browsers get the 3D museum. Written for the Othila Academy / Niort Tech
+challenge "curl-moi ça" (Nuit de l'Info 2026).
+
+```sh
+curl -sL --max-time 10 https://ragnarok.buildcom.tn
+```
+
+---
+
+## 0. From the original website to this version
+
+This section tells the story of the change: what the site was, what blocked
+the challenge, and each step that turned it into the current version. The
+commits are named "update" in git, so each step is identified by its commit
+hash and the files it touched.
+
+### Where we started (commit `38c8039`)
+
+Chronicle Archive was a **purely static single-page app**, built from the
+Phaser + React + TypeScript template:
+
+| Part | What it did |
+|---|---|
+| `src/App.tsx` (React) | The flow: briefing → access form → capsule → transit → museum |
+| `src/game/scenes/*` (Phaser) | Draws the observatory backdrop and the capsule cockpit and jump |
+| `src/game/components/MuseumExperience.tsx` (Three.js) | The walkable 3D museum, exhibits, mini-map, "Add story to journal" |
+| `src/game/data/timelineEvents.ts` | The content: 14 exhibits (11 documented with sources, 3 imagined futures) |
+| `vite/` | Builds everything into `dist/` as static files, hosted on Vercel |
+
+**What curl saw at that point:** `index.html`, an empty
+`<div id="root"></div>` plus a `<script>` tag. All the content is drawn by
+JavaScript in the browser, so a terminal got a blank HTML shell and nothing
+else.
+
+### The diagnosis
+
+Reading the code turned up two blockers and one asset.
+
+| | Finding | Consequence |
+|---|---|---|
+| ✕ | **No server at all.** Vite builds static files; a static host returns the same `index.html` to every client. | Nothing could tell curl from a browser. We needed code that runs on each request. |
+| ✕ | **All state lived in the browser.** The journal was React state (`recoveredMemories` in `App.tsx`); the traveller name was in `sessionStorage`. | A curl action could never show up in the browser, and the reverse. The interaction level was impossible. |
+| ✓ | **The content was already separate from its display.** `timelineEvents.ts` is plain data with no rendering code. | A second renderer could read the same array. No content had to be rewritten or copied. |
+
+### Step 1: design before code
+
+Before touching the repo:
+
+1. **Concept:** one server, one data set, two renderers, chosen by the `Accept`
+   header. The journal moves from browser memory to a store both clients share.
+2. **Style mockup:** a throwaway script, kept outside the repo, rendered the
+   real exhibits as terminal screens. It checked every line against 80
+   columns and showed the screens with real colours. That fixed the visual
+   language before any project code existed:
+   - gold = documented, cyan = imagined, matching the museum's two wings;
+   - a gradient block-letter logo, a timeline axis, a red "ARCHIVED" stamp;
+   - an **append-only** animation, because the jury reads a recorded copy first
+     (see §4).
+3. **Hosting check:** the site is on Vercel. The Vercel docs confirmed that
+   `vercel.json` rewrites can't do this (static files win), so the plan used
+   **Routing Middleware**, which runs before static files.
+
+### Step 2: the rendering layer (commit `4da88ad`)
+
+All pure functions, no I/O, built from the mockup:
+
+- `src/terminal/ansi.ts`: 80-column helpers (`box`, `rule`, `wrap`, `center`, colours).
+- `src/terminal/bigText.ts`: the 3-row block font.
+- `src/terminal/screens.ts`, `exhibitScreen.ts`, `exhibitArt.ts`, `journalScreen.ts`, `capsule.ts`: the screens.
+- `src/journal/journalStore.ts`: the storage adapter (Upstash Redis over REST, or in memory).
+- `src/game/data/exhibitLookup.ts`: find an exhibit by id or by year.
+
+### Step 3: wiring it to HTTP and to the web app (commit `f2db5bf`)
+
+- `src/terminal/router.ts`: detects the client, maps URLs to screens, handles
+  `curl -d`, streams the animation.
+- `middleware.ts`: the Vercel entry point.
+- `src/journal/journalApi.ts` + `journalClient.ts`: `GET/POST /api/journal`,
+  so the 3D museum reads and writes the **same** journal as curl.
+- **The only edits to the original app:** `App.tsx` posts each collected story
+  and refreshes the crew counts every 10 s, and `MuseumExperience.tsx` shows
+  "COLLECTED BY N TRAVELLERS" and the crew total. The Phaser scenes, the
+  Three.js museum code, `style.css` and `index.html` were not touched.
+- `scripts/serve-terminal.ts` plus a Vite `/api` proxy: test both sides
+  locally with real curl.
+- `tests/terminal.test.ts`. These tests caught three real problems before
+  deployment:
+  - with a long Vercel hostname, two journal lines went past 80 columns, so
+    they were shortened;
+  - the longest exhibit description (`nuit-2026`) and its navigation bar
+    overflowed, so the description now wraps and the collect hint has its own
+    line;
+  - a coloured quote mark reset the grey of the text after it, so the line was
+    simplified.
+
+### Step 4: documentation (commits `196c023`, `d167e9f`)
+
+A README section with the commands and local workflow, and `.env.example`
+declaring the Upstash variables.
+
+### Step 5: going live and adding Redis
+
+Vercel runs many short-lived instances, so in-memory state can't be shared.
+Upstash Redis was connected to the project (§5 explains why it is needed).
+
+### Step 6: first production bug, every page answers 500 (commit `5618d49`)
+
+**Symptom:** `500 MIDDLEWARE_INVOCATION_FAILED` for browsers *and* curl.
+
+**Cause found:** the middleware returned *nothing* to mean "let the static site
+answer". The Vercel docs show `next()` from `@vercel/functions` for that, and
+reading that package's source showed `next()` is just an empty response with
+`x-middleware-next: 1`.
+
+**Fix:**
+- return that response explicitly, with no new dependency;
+- move routing into `src/server/requestHandler.ts`, loaded with a dynamic
+  `import()` inside a `try`. Browsers always fall through to the site, and
+  curl gets the real error message;
+- `tests/middleware.test.ts` as a regression test.
+
+### Step 7: second production bug, still 500 (commits `36c27ae`, `b7921f8`)
+
+**Symptom:** still 500, even on `/favicon.png`. The new code would have passed
+that file through, so the crash happened **while loading** the middleware,
+before any of our code ran. GitHub showed that Vercel's build had succeeded,
+so the new code was live.
+
+**How it was found:** we ran `vercel build` locally on a copy of the project
+and looked at what Vercel deploys (`.vercel/output/functions/middleware.func/`).
+Vercel compiles each file **on its own, without bundling**, and the compiled
+JavaScript still said `import './ansi.ts'`, while only `.js` files ship.
+
+**Fix:**
+- `tsconfig.json`: `"rewriteRelativeImportExtensions": true`, so compiled
+  imports point at `.js`;
+- `package.json`: `"type": "module"`, so the compiled ES modules load as ES
+  modules on any Node version;
+- `log.js` renamed `log.cjs`, because it uses CommonJS `require`.
+
+**Verified** by running Vercel's compiled output with Node (browser → continue,
+asset → continue, curl → terminal, POST → stamp), then live after deploy:
+`curl -sL --max-time 10 https://ragnarok.buildcom.tn` showed the home screen,
+and the browser got the normal site with status 200.
+
+### Before and after
+
+| | Before (`38c8039`) | After |
+|---|---|---|
+| `curl` on `/` | empty HTML shell | 80-column home screen with logo, pitch and commands |
+| Screens for curl | none | home, timeline, 14 exhibit pages, journal, time-jump animation |
+| Server code | none (static only) | Vercel Routing Middleware |
+| Journal | per browser tab, lost on reload | shared crew journal in Redis, visible to curl and the 3D museum |
+| Website for browsers | the 3D museum | the same 3D museum, plus crew counts |
+| Tests | none | 13 `node:test` checks tied to the challenge rules |
+| New npm dependencies | — | none |
+
+---
+
+## 1. The idea in one picture
+
+One deployment, one set of data, two renderers. The server reads the request
+headers and picks the renderer.
+
+```
+                         request
+                            │
+                            ▼
+                ┌───────────────────────┐
+                │     middleware.ts      │   Vercel Routing Middleware:
+                │ (runs before the CDN)  │   runs before static files
+                └───────────┬───────────┘
+                            ▼
+              src/server/requestHandler.ts
+                            │
+     ┌──────────────────────┼─────────────────────────┐
+     │                      │                         │
+ /api/journal        path has a "." or         everything else
+     │               Accept has text/html       (curl, wget, HTTPie)
+     ▼                      │                         │
+ journalApi.ts              ▼                         ▼
+ (JSON for the web)   continue → static site     terminal/router.ts
+                      (React + Phaser + Three)   (text/plain, ANSI)
+```
+
+Both renderers read the same exhibit data, `src/game/data/timelineEvents.ts`.
+Nothing is copied. Edit an exhibit there and the 3D museum and the terminal
+change together.
+
+---
+
+## 2. Telling curl apart from a browser
+
+`src/terminal/router.ts` → `wantsTerminal()`:
+
+```ts
+return !(headers.get('accept') ?? '').includes('text/html');
+```
+
+| Client | `Accept` header | Gets |
+|---|---|---|
+| Chrome / Firefox / Safari | `text/html,application/xhtml+xml,…` | the website |
+| `curl`, `wget`, HTTPie | `*/*` | the terminal |
+| Link previews, crawlers | include `text/html` | the website |
+
+We match on `Accept` rather than on `User-Agent`, so any terminal client works,
+not only `curl`. Paths that contain a dot (`/assets/index-….js`, `/style.css`,
+`/favicon.png`) always go to the static site, even for curl.
+
+---
+
+## 3. Screens (the "parcours")
+
+Each URL path is one screen. Every screen is a **pure function that returns an
+array of lines**. It does no I/O, so tests can check it as plain strings.
+
+| Command | Screen | File |
+|---|---|---|
+| `curl SITE` or `/help` | Home: block-letter logo, 3-line pitch, command list | `src/terminal/screens.ts` |
+| `curl SITE/timeline` | Axis 2006 → 2046 plus a table, split into "Recent past" and "Futures wing" | `src/terminal/screens.ts` |
+| `curl SITE/exhibit/higgs` or `/exhibit/2012` | One exhibit: ASCII art for its category, big year, text, source, crew count, prev/next | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` |
+| `curl SITE/journal` | The crew's shared journal: progress bar and ranked bars | `src/terminal/journalScreen.ts` |
+| `curl -d "id=higgs" SITE/journal` | Same journal, topped by a red "ARCHIVED" stamp | `src/terminal/journalScreen.ts` |
+| `curl SITE/capsule/2046` | Time-jump animation, then the exhibit you land on | `src/terminal/capsule.ts` |
+| any other path | 404 with the command list | `src/terminal/screens.ts` |
+
+Add `?plain` to any URL to strip all colour codes.
+
+The commands printed on screen use the real host of the request (`url.host`),
+so the jury can copy and paste them.
+
+### Layout rules (`src/terminal/ansi.ts`)
+
+- `SCREEN_WIDTH = 80`. Every helper (`box`, `rule`, `center`, `padEnd`) measures
+  the **visible** width, with ANSI codes stripped.
+- `wrap()` word-wraps text and **hard-splits words longer than the line**. Long
+  source URLs (the FDA one is about 118 characters) would otherwise go past 80.
+- Colours are 256-colour codes, and each one resets only the foreground, so
+  bold text inside them survives.
+- Colours have meanings that match the web museum: **gold** = documented
+  history, **cyan** = imagined future. Body text keeps the terminal's own
+  colour, so screens read on light and dark themes.
+- The commands table goes to two columns only when it fits in 80. Otherwise
+  each description drops under its command, because a long custom domain
+  could overflow.
+
+---
+
+## 4. The animation, and why it only appends
+
+`src/terminal/capsule.ts` builds a list of frames (`{ line, delayMs }`).
+`router.ts` sends them as a **stream** (`ReadableStream`), waiting between
+lines. Total time is about 5 s (a test enforces less than 7 s), well under the
+10 s limit.
+
+The animation **never moves the cursor up**. The brief says the jury first
+reads a *recorded copy* in which only colours are rendered. An animation that
+redraws in place (cursor-up codes) would show up in that recording as dozens
+of stacked frames. Ours only adds lines: live, it scrolls like a launch
+tunnel; recorded, it reads top to bottom as a tunnel, then a final card.
+
+```
+  ▸ time drive spooling … 3 / 2 / 1
+  ▸ ENGAGE
+ ✦  ·      ░░░░░ ║ 2026 ║ ░░░░░    ·  ✦
+   ·    ░░░░░░░░ ║ 2033 ║ ░░░░░░░░   .        ← walls widen, the year climbs
+ ░░░░░░░░░░░░░░░ ║ 2046 ║ ░░░░░░░░░░░░░░░
+                  ▀▀█ █▀█ █ █ █▀▀
+                  █▀▀ █ █ ▀▀█ █▀█             ← big year
+                  ▀▀▀ ▀▀▀   ▀ ▀▀▀
+ ╭─ 2046 · THE MUSEUM ───────────────╮      ← the exhibit you land on
+```
+
+The star field uses a seeded pseudo-random generator, so the recorded copy is
+identical on every run. If a host buffers the stream, curl prints everything
+at once after about 5 s, and the output is still correct.
+
+---
+
+## 5. Interaction: the shared crew journal
+
+The "interaction" level requires an action that changes state and shows on
+**both sides**.
+
+```
+ curl -d "id=higgs" SITE/journal          museum: "＋ ADD STORY TO JOURNAL"
+            │                                        │ POST /api/journal {"id":"higgs"}
+            ▼                                        ▼
+        terminal/router.ts                    journal/journalApi.ts
+            └──────────────┬─────────────────────────┘
+                           ▼
+                journal/journalStore.ts   ← the only module that touches storage
+                           ▼
+            Upstash Redis   HINCRBY chronicle:crew-journal higgs 1
+                           ▲
+            ┌──────────────┴─────────────────────────┐
+  curl SITE/journal                  museum re-reads GET /api/journal every 10 s
+  "2012 higgs ████ 3 +1"             "COLLECTED BY 3 TRAVELLERS"
+```
+
+- **Why a database:** on Vercel each request can land on a different
+  short-lived function instance, with its own memory and no writable disk. An
+  in-memory counter would differ from one request to the next. Redis is the
+  one place every instance shares.
+- **Why Upstash over REST:** the store sends commands as JSON with plain
+  `fetch` (`["HINCRBY", key, id, 1]`, `["HGETALL", key]`), so **no new npm
+  dependency**.
+- **What is stored:** exhibit ids and counters only. No traveller names, no
+  personal data.
+- **Validation:** an id (or a year) must match an exhibit in `timelineEvents.ts`,
+  otherwise you get a 400 and nothing is written. That keeps arbitrary keys out
+  of Redis.
+- **Web side:** `src/journal/journalClient.ts` is the browser client. `App.tsx`
+  posts each collected story and refreshes the counts every 10 s
+  (`CREW_REFRESH_MS`). `MuseumExperience.tsx` shows "COLLECTED BY N TRAVELLERS"
+  on each exhibit and "CREW JOURNAL · N SHARED" in the HUD. The traveller's own
+  "✓ IN YOUR JOURNAL" stays per tab, as before.
+
+### Which store is used (`storeFromEnv`)
+
+| Environment | Store |
+|---|---|
+| `KV_REST_API_URL` + `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`) set | Upstash Redis |
+| On Vercel (`VERCEL=1`) with no credentials | "unconfigured": journal calls are refused with a clear error |
+| Locally, no credentials | in-memory (for `npm run terminal` and `npm test`) |
+
+We never fall back to memory on Vercel, because that would show different
+counts on every request.
+
+### What happens when something fails
+
+| Failure | What happens | Why |
+|---|---|---|
+| Journal **read** fails | The screen still renders, with "journal unreachable" | The rest of the archive doesn't need the journal |
+| Journal **write** fails | 503, "nothing was saved", **no stamp** | Never show a stamp for a collection that didn't happen |
+| Web API unreachable (plain `vite` dev, offline) | The museum keeps working on its local journal | The web app must not depend on the terminal backend |
+| Terminal code throws or fails to load | Browsers still get the site; curl gets a 500 with the error message | A broken terminal must never take the website down |
+| Redis slow | Each call times out after 3 s | Keeps every answer under the 10 s rule |
+
+---
+
+## 6. Vercel: what bit us and how it was fixed
+
+The project is a **Vite** app, not Next.js. Vercel Routing Middleware works
+for any framework, with three gotchas:
+
+1. **`vercel.json` rewrites can't do this.** Static files win over rewrites, so
+   `/` would always serve `index.html`. Middleware runs before static files.
+2. **Return an explicit "continue".** Returning nothing from the middleware
+   gave `500 MIDDLEWARE_INVOCATION_FAILED` on every page. The fix returns what
+   `next()` from `@vercel/functions` returns, an empty response with
+   `x-middleware-next: 1`, without adding the package:
+   ```ts
+   const continueToSite = () => new Response(null, { headers: { 'x-middleware-next': '1' } });
+   ```
+3. **Vercel compiles the middleware file by file and doesn't bundle it.** A
+   local `vercel build` showed that the compiled output kept
+   `import './ansi.ts'`, but only `.js` files are deployed. Two changes fixed it:
+   - `tsconfig.json`: `"rewriteRelativeImportExtensions": true`, so emitted
+     imports point at `.js`;
+   - `package.json`: `"type": "module"`, so the compiled ES modules load as
+     ES modules. Because of that, `log.js` (CommonJS) was renamed `log.cjs`.
+
+The middleware also loads the terminal code with a dynamic `import()` inside a
+`try`, so a load failure can't hide the website from browsers.
+
+**Two traps to remember:**
+- Give the jury the **production domain**. Preview URLs with Deployment
+  Protection answer curl with a login page.
+- Environment variables only reach **new** deployments. After connecting
+  Upstash, redeploy.
+
+---
+
+## 7. Running and testing locally
+
+```sh
+npm run terminal      # middleware.ts behind a local Node server on 127.0.0.1:3000
+curl localhost:3000
+curl -d "id=higgs" localhost:3000/journal
+
+npm run dev-nolog     # website on :8080; /api is proxied to :3000 (vite/config.dev.mjs)
+npm test              # 13 tests, node:test, no extra dependency
+```
+
+`scripts/serve-terminal.ts` turns Node HTTP requests into web `Request`
+objects and passes them to the **same** `middleware.ts` Vercel runs. With both
+servers up, a story collected with curl shows up in the browser museum, and the
+other way round.
+
+### What the tests guarantee (`tests/`)
+
+| Test | Challenge rule it protects |
+|---|---|
+| every screen ≤ 80 visible columns, `text/plain; charset=utf-8` (checked with a long Vercel hostname) | 80 columns, UTF-8 |
+| `/` has no HTML tags, has the pitch and every command path | elimination level |
+| a curl POST shows in `GET /api/journal`, a web POST shows in `curl /journal` | interaction visible on both sides |
+| unknown id → 400 and no write; collecting by year works | clean interaction |
+| store down → writes 503 with no stamp, reads still render | failure behaviour |
+| `?plain` has no ANSI codes | readability |
+| capsule total delay < 7 s | 10 s limit |
+| on Vercel without credentials, the journal refuses instead of faking state | shared state is real |
+| browser → `x-middleware-next: 1`, assets pass through, curl → terminal | regression for the 500 |
+
+---
+
+## 8. File map
+
+| File | Role |
+|---|---|
+| `middleware.ts` | Vercel entry. Loads the handler inside a `try`; browsers always continue |
+| `src/server/requestHandler.ts` | Per request: JSON API, terminal, or static site |
+| `src/terminal/router.ts` | Client detection, URL → screen, POST handling, streaming |
+| `src/terminal/ansi.ts` | 80-column layout and colour helpers (pure) |
+| `src/terminal/bigText.ts` | 3-row block font for the logo and years |
+| `src/terminal/screens.ts` | Home, timeline, 404, command list |
+| `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` | Exhibit page and one ASCII drawing per category |
+| `src/terminal/journalScreen.ts` | Journal, ARCHIVED stamp, bars |
+| `src/terminal/capsule.ts` | Append-only time-jump animation |
+| `src/journal/journalStore.ts` | Storage adapter: Upstash REST, memory, unconfigured |
+| `src/journal/journalApi.ts` | `GET/POST /api/journal` for the web |
+| `src/journal/journalClient.ts` | Browser client for that API |
+| `src/game/data/exhibitLookup.ts` | Find an exhibit by id or year; the exhibit a jump lands on |
+| `scripts/serve-terminal.ts` | Local stand-in for Vercel |
+| `tests/*.test.ts` | Checks above |
+
+## 9. How it maps to the scoring
+
+| Level | Points | Where |
+|---|---|---|
+| Home (elimination) | — | `/`: app name, 3-line pitch, command list, no HTML |
+| Journey | 6 | `/timeline`, `/exhibit/<id or year>`, `/journal`, `/capsule/<year>`, real content from `timelineEvents.ts` |
+| Interaction | 6 | `curl -d "id=…" /journal` ↔ museum "Add story to journal", one shared Redis journal |
+| Flair | 6 | gradient block logo, category ASCII art, colour roles, timeline axis, ARCHIVED stamp, bars, streamed time-jump tunnel |
+| Link to the national theme | 2 | the terminal *is* the museum of human achievement 2006 ↔ 2046: same exhibits, sources, imagined futures |
