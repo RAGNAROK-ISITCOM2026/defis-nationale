@@ -5,6 +5,8 @@ import { bigText } from './bigText.ts';
 /** What every screen may know about the request: the host, for copy-pastable commands. */
 export interface ScreenContext {
     host: string;
+    /** Scheme + host, for links back to the web museum. */
+    origin: string;
 }
 
 interface Command { usage: string; purpose: string }

@@ -30,13 +30,22 @@ export function createMemoryStore(): JournalStore {
 
 interface RestConfig { url: string; token: string }
 
+async function sendCommand(config: RestConfig, command: (string | number)[]): Promise<Response> {
+    try {
+        return await fetch(config.url, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(command),
+            signal: AbortSignal.timeout(3000), // keeps every curl answer well under the 10 s limit
+        });
+    } catch (error) {
+        throw new JournalUnavailableError(`Journal store unreachable for ${command[0]}: ${(error as Error).name}`);
+    }
+}
+
 async function runCommand(config: RestConfig, command: (string | number)[]): Promise<unknown> {
-    const response = await fetch(config.url, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(command),
-    });
-    const payload = await response.json() as { result?: unknown; error?: string };
+    const response = await sendCommand(config, command);
+    const payload = await response.json().catch(() => ({ error: 'unreadable response' })) as { result?: unknown; error?: string };
     if (!response.ok || payload.error) {
         throw new JournalUnavailableError(`Journal store rejected ${command[0]}: ${payload.error ?? response.status}`);
     }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { TIMELINE_EVENTS, type TimelineEvent } from '../data/timelineEvents';
+import type { CrewCounts } from '../../journal/journalStore';
 
-type Props = { traveller: string; destination: number; recovered: string[]; onRecover: (id: string) => void };
+type Props = { traveller: string; destination: number; recovered: string[]; crew: CrewCounts; onRecover: (id: string) => void };
 type Exhibit = TimelineEvent & { position: THREE.Vector3 };
 
 const exhibitPositions: THREE.Vector3[] = [
@@ -63,7 +64,7 @@ function buildGallery(scene: THREE.Scene) {
     return { box };
 }
 
-export function MuseumExperience({ traveller, destination, recovered, onRecover }: Props) {
+export function MuseumExperience({ traveller, destination, recovered, crew, onRecover }: Props) {
     const mountRef = useRef<HTMLDivElement>(null);
     const [position, setPosition] = useState({ x: 0, z: 10, heading: 0 });
     const [nearby, setNearby] = useState<string | null>(null);
@@ -145,6 +146,8 @@ export function MuseumExperience({ traveller, destination, recovered, onRecover 
 
     const hold = (key: string, pressed: boolean) => { if (pressed) keys.current.add(key); else keys.current.delete(key); };
     const nearestExhibit = nearby ? TIMELINE_EVENTS.find(item => item.id === nearby) : null;
+    const crewTotal = Object.values(crew).reduce((sum, count) => sum + count, 0);
+    const crewLabel = (id: string) => { const count = crew[id] ?? 0; return count === 1 ? '1 TRAVELLER' : `${count} TRAVELLERS`; };
     const mapX = Math.max(8, Math.min(92, ((position.x + 12) / 24) * 100)); const mapY = Math.max(7, Math.min(93, ((12 - position.z) / 42) * 100));
 
     return <section className="museum-game" aria-label="Walkable history museum">
@@ -152,7 +155,7 @@ export function MuseumExperience({ traveller, destination, recovered, onRecover 
         {webglError && <div className="museum-fallback">This browser could not open the 3D museum. Try a browser with WebGL enabled.</div>}
         <div className="museum-hud">
             <div className="museum-brand"><span>◈</span><div>THE HUMAN ARCHIVE<small>VISITOR {traveller.toUpperCase()} · {destination} EXPEDITION</small></div></div>
-            <div className="museum-journal"><span>FIELD JOURNAL</span><strong>{String(recovered.length).padStart(2, '0')} <i>/</i> {TIMELINE_EVENTS.length}</strong><small>STORIES COLLECTED</small></div>
+            <div className="museum-journal"><span>FIELD JOURNAL</span><strong>{String(recovered.length).padStart(2, '0')} <i>/</i> {TIMELINE_EVENTS.length}</strong><small>STORIES COLLECTED</small><small>CREW JOURNAL · {crewTotal} SHARED</small></div>
         </div>
         <aside className="museum-map" aria-label="Museum map">
             <div className="map-title"><span>GALLERY MAP</span><b>N ↑</b></div>
@@ -164,7 +167,7 @@ export function MuseumExperience({ traveller, destination, recovered, onRecover 
         {nearby && !selected && <button className="inspect-prompt" onClick={interact}>INSPECT EXHIBIT <b>↵</b></button>}
         {selected && <div className="exhibit-overlay" role="dialog" aria-modal="true" aria-labelledby="exhibit-title">
             <button className="exhibit-close" onClick={() => setSelected(null)} aria-label="Close exhibit">×</button>
-            <div className="exhibit-meta">{selected.year} <i>·</i> {selected.category} <i>·</i> {selected.kind === 'imagined' ? 'FUTURE MEMORY' : 'DOCUMENTED HISTORY'}</div>
+            <div className="exhibit-meta">{selected.year} <i>·</i> {selected.category} <i>·</i> {selected.kind === 'imagined' ? 'FUTURE MEMORY' : 'DOCUMENTED HISTORY'} <i>·</i> COLLECTED BY {crewLabel(selected.id)}</div>
             <h2 id="exhibit-title">{selected.title}</h2><p className="exhibit-summary">{selected.description}</p><p className="exhibit-detail">{selected.detail}</p>
             <div className="exhibit-actions">{selected.source ? <a href={selected.source} target="_blank" rel="noreferrer">READ THE HISTORICAL SOURCE ↗</a> : <span>IMAGINED BY THE 2046 CURATORS</span>}<button disabled={recovered.includes(selected.id)} onClick={() => onRecoverRef.current(selected.id)}>{recovered.includes(selected.id) ? '✓ IN YOUR JOURNAL' : '＋ ADD STORY TO JOURNAL'}</button></div>
             <small className="exhibit-help">ESC TO RETURN TO THE GALLERY</small>

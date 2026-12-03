@@ -1,5 +1,5 @@
 import { TIMELINE_EVENTS, type TimelineEvent } from '../game/data/timelineEvents.ts';
-import { CYAN_GRADIENT, GOLD_GRADIENT, bold, box, padEnd, rule, tone, wrap } from './ansi.ts';
+import { CYAN_GRADIENT, GOLD_GRADIENT, SCREEN_WIDTH, bold, box, padEnd, rule, tone, visibleWidth, wrap } from './ansi.ts';
 import { ART_WIDTH, artFor } from './exhibitArt.ts';
 import { bigText } from './bigText.ts';
 
@@ -35,13 +35,19 @@ function journalLine(collectedBy: number | null): string {
     return `  ${tone.faint('JOURNAL')} ${tone.gold('★'.repeat(stars))}${tone.faint('★'.repeat(8 - stars))} ${tone.dim('collected by')} ${who}`;
 }
 
+/** Previous exhibit on the left, next one flush right. */
 function navigation(event: TimelineEvent): string {
     const index = TIMELINE_EVENTS.indexOf(event);
     const previous = TIMELINE_EVENTS[index - 1];
     const next = TIMELINE_EVENTS[index + 1];
     const left = previous ? `${tone.faint('◀')} ${tone.dim(`${previous.year} ${previous.id}`)}` : '';
     const right = next ? `${tone.dim(`${next.id} ${next.year}`)} ${tone.faint('▶')}` : '';
-    return `  ${padEnd(left, 24)}${padEnd(tone.amber(`collect: -d "id=${event.id}"`), 30)}${right}`;
+    return `  ${padEnd(left, SCREEN_WIDTH - 2 - visibleWidth(right))}${right}`;
+}
+
+function quote(description: string): string[] {
+    const lines = wrap(`“${description}”`, 74);
+    return lines.map(line => `  ${tone.dim(line)}`);
 }
 
 export function exhibitScreen({ event, collectedBy }: ExhibitView): string[] {
@@ -50,12 +56,13 @@ export function exhibitScreen({ event, collectedBy }: ExhibitView): string[] {
         ...box(header(event)),
         '',
         `  ${bold(event.title)}`,
-        `  ${tone.gold('“')}${tone.dim(event.description)}${tone.gold('”')}`,
+        ...quote(event.description),
         '',
         ...wrap(event.detail, 74).map(line => `  ${line}`),
         '',
         ...sourceLines(event),
         journalLine(collectedBy),
+        `  ${tone.faint('COLLECT')} ${tone.amber(`curl -d "id=${event.id}" …/journal`)}`,
         '',
         rule(),
         navigation(event),

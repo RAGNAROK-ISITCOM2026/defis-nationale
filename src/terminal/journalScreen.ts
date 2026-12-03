@@ -65,8 +65,8 @@ export function journalScreen(context: ScreenContext, { counts, collected }: Jou
         '',
         ...body,
         '',
-        `  ${tone.green('●')} ${tone.dim('the same journal lives in the museum →')} ${tone.link(`https://${context.host}`)}`,
-        `  ${tone.dim('add a story →')} curl ${tone.amber(`-d "id=<id or year>" ${context.host}/journal`)}`,
+        `  ${tone.green('●')} ${tone.dim('also in the 3D museum →')} ${tone.link(context.origin)}`,
+        `  ${tone.dim('add a story →')} curl ${tone.amber(`-d "id=<id>" ${context.host}/journal`)}`,
         '',
     ];
 }
