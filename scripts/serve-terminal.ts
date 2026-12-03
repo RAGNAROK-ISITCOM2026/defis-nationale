@@ -26,7 +26,7 @@ async function toRequest(incoming: IncomingMessage): Promise<Request> {
 createServer(async (incoming, outgoing) => {
     try {
         const response = await middleware(await toRequest(incoming));
-        if (!response) {
+        if (response.headers.get('x-middleware-next') === '1') {
             outgoing.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
             outgoing.end('This local server answers terminal clients only. For the website run: npm run dev-nolog\n');
             return;

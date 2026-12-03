@@ -50,7 +50,8 @@ npm test              # 80 columns, no HTML at /, both-sides state, timings
 | `src/game/scenes/` | Phaser scenes; `JourneyPrelude.ts` draws the mission backdrop and `CapsuleCabin.ts` builds the cockpit and travel animation |
 | `src/game/components/MuseumExperience.tsx` | Three.js walkable museum, exhibit interactions, arrow-key movement, and live floor map |
 | `src/game/data/timelineEvents.ts` | Sourced historical memories and clearly labeled imagined future milestones |
-| `middleware.ts` | Vercel entry: sends curl to the terminal router, browsers to the site |
+| `middleware.ts` | Vercel entry: loads `src/server/requestHandler.ts`; browsers always fall through to the site, even if that load fails |
+| `src/server/` | Decides per request: JSON journal API, terminal screen, or static site |
 | `src/terminal/` | 80-column screens, ANSI layout helpers, capsule animation, router |
 | `src/journal/` | Shared crew journal: store adapter (Upstash / memory), JSON API, browser client |
 | `scripts/serve-terminal.ts` | Local stand-in for Vercel, for trying the terminal with real curl |

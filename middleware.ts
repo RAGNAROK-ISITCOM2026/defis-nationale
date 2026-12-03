@@ -1,22 +1,31 @@
 /**
  * Vercel Routing Middleware: runs before static files, so the same URL can
  * answer a browser with the React site and curl with the terminal version.
- * Returning nothing lets Vercel continue to the static site.
  * See README.md, "Terminal version (curl)".
  */
-import { JOURNAL_API_PATH, routeJournalApi } from './src/journal/journalApi.ts';
-import { storeFromEnv } from './src/journal/journalStore.ts';
-import { routeTerminal, wantsTerminal } from './src/terminal/router.ts';
-
 declare const process: { env: Record<string, string | undefined> };
 
-const store = storeFromEnv(process.env);
+export const config = { runtime: 'nodejs' };
 
-export default function middleware(request: Request): Promise<Response> | undefined {
-    const { pathname } = new URL(request.url);
-    if (pathname === JOURNAL_API_PATH) return routeJournalApi(request, store);
-    // Built assets (/assets/*.js, /style.css, /favicon.png) always go to the static site.
-    if (pathname.includes('.')) return undefined;
-    if (!wantsTerminal(request.headers)) return undefined;
-    return routeTerminal(request, store);
+/** Same response as `next()` from @vercel/functions: let the static site answer. */
+const continueToSite = () => new Response(null, { headers: { 'x-middleware-next': '1' } });
+
+export default async function middleware(request: Request): Promise<Response> {
+    try {
+        // Loaded inside the try so that even a failing import cannot take the website down.
+        const { handleRequest } = await import('./src/server/requestHandler.ts');
+        return (await handleRequest(request, process.env)) ?? continueToSite();
+    } catch (error) {
+        console.error('Terminal middleware failed:', error);
+        // Failure direction: OPEN for browsers, which still get the normal site,
+        // because a broken terminal version must never hide the web app.
+        // Terminal clients get a 500 naming the error, so it can be diagnosed
+        // from curl alone. The message holds no secrets: credentials are only
+        // read from the environment, never interpolated into errors.
+        if ((request.headers.get('accept') ?? '').includes('text/html')) return continueToSite();
+        return new Response(`Chronicle Archive: the terminal version failed.\n${(error as Error).message}\n`, {
+            status: 500,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+        });
+    }
 }
