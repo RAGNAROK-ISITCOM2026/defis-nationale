@@ -7,7 +7,10 @@ An interactive museum expedition through real and imagined history, from 2006 to
 ```sh
 npm install
 npm run dev-nolog
+
+
 ```
+
 
 ## Terminal version (curl)
 
