@@ -31,8 +31,10 @@ async function readCountsOrNull(store: JournalStore): Promise<CrewCounts | null>
     try {
         return await store.readCounts();
     } catch (error) {
-        if (error instanceof JournalUnavailableError) return null;
-        throw error;
+        if (!(error instanceof JournalUnavailableError)) throw error;
+        // Logged so a production outage can be diagnosed; the message never holds the token.
+        console.error(error.message);
+        return null;
     }
 }
 
@@ -76,6 +78,7 @@ async function renderPost(screen: string, request: Request, context: ScreenConte
         return { status: 200, lines: journalScreen(context, { counts, collected: { event, count, at: new Date() } }) };
     } catch (error) {
         if (!(error instanceof JournalUnavailableError)) throw error;
+        console.error(error.message);
         return { status: 503, lines: ['', `  ${tone.red('✕')} The journal could not be reached, so nothing was saved. Please try again.`, ''] };
     }
 }
