@@ -3,8 +3,12 @@ import { IRefPhaserGame, PhaserGame } from './PhaserGame';
 import type { CapsuleCabin } from './game/scenes/CapsuleCabin';
 import { MuseumExperience } from './game/components/MuseumExperience';
 import { NeonCity } from './game/components/NeonCity';
+import { collectStory, fetchCrewCounts } from './journal/journalClient';
+import type { CrewCounts } from './journal/journalStore';
 
 type Phase = 'briefing' | 'access' | 'capsule' | 'in-transit' | 'museum';
+// How often the museum re-reads the shared journal, so stories collected with curl show up live.
+const CREW_REFRESH_MS = 10_000;
 const ARCHIVE_TRANSMISSION = '“The past is not behind us. It is a place we can still visit — and the future is waiting to be written.”';
 
 function App() {
@@ -15,6 +19,7 @@ function App() {
     const [traveller, setTraveller] = useState('');
     const [destination, setDestination] = useState(2046);
     const [recoveredMemories, setRecoveredMemories] = useState<string[]>([]);
+    const [crewCounts, setCrewCounts] = useState<CrewCounts>({});
     const [error, setError] = useState('');
     const [transmissionText, setTransmissionText] = useState('');
 
@@ -32,6 +37,15 @@ function App() {
             if (index >= ARCHIVE_TRANSMISSION.length) window.clearInterval(timer);
         }, 28);
         return () => window.clearInterval(timer);
+    }, [phase]);
+
+    useEffect(() => {
+        if (phase !== 'museum') return;
+        let isActive = true;
+        const refresh = () => fetchCrewCounts().then(counts => { if (isActive && counts) setCrewCounts(counts); });
+        refresh();
+        const timer = window.setInterval(refresh, CREW_REFRESH_MS);
+        return () => { isActive = false; window.clearInterval(timer); };
     }, [phase]);
 
     const beginBriefing = () => {
@@ -65,7 +79,11 @@ function App() {
     };
 
     const displayYear = phase === 'briefing' || phase === 'access' ? 2046 : phase === 'capsule' ? 2026 : destination;
-    const recoverMemory = (id: string) => setRecoveredMemories(current => current.includes(id) ? current : [...current, id]);
+    const recoverMemory = (id: string) => {
+        if (recoveredMemories.includes(id)) return;
+        setRecoveredMemories(current => [...current, id]);
+        collectStory(id).then(count => { if (count !== null) setCrewCounts(current => ({ ...current, [id]: count })); });
+    };
 
     return (
         <main className={`mission-shell${phase === 'museum' ? ' is-exploring' : ''}${phase === 'access' ? ' is-access' : ''}`}>
@@ -141,7 +159,7 @@ function App() {
 
             </div>
 
-            {phase === 'museum' && <MuseumExperience traveller={traveller} destination={destination} recovered={recoveredMemories} onRecover={recoverMemory} />}
+            {phase === 'museum' && <MuseumExperience traveller={traveller} destination={destination} recovered={recoveredMemories} crew={crewCounts} onRecover={recoverMemory} />}
 
             <div className="side-index" aria-hidden="true"><span>COLLECTION 01</span><i /><span>THE HUMAN STORY</span></div>
             <footer className="bottom-bar"><span>AN INTERACTIVE JOURNEY THROUGH TIME</span><span>48°51′ N &nbsp; 2°21′ E</span><span>SCROLL TO EXPLORE <b>↓</b></span></footer>
