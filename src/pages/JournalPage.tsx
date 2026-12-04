@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { TIMELINE_EVENTS, yearText } from '../game/data/timelineEvents';
 import { useProgress } from '../game/state/progress';
-import { CurlTip, RouteShell } from './RouteShell';
+import { localeOf, useLang, useT } from '../i18n/i18n';
+import { useLocalize } from '../i18n/content';
+import type { Strings } from '../i18n/en';
+import { RouteShell } from './RouteShell';
 
 type Entry = { id: string; by: string; at: number };
 /** One line of the shared journal: the exhibit, and who added it or how often it was collected. */
-type SharedRow = { id: string; note: string };
+type SharedRow = { id: string; by?: string; at?: number; count?: number };
 type JournalPayload = { entries?: Entry[]; counts?: Record<string, number> };
 
 /**
@@ -17,23 +20,31 @@ type JournalPayload = { entries?: Entry[]; counts?: Record<string, number> };
  */
 function toSharedRows(data: JournalPayload): SharedRow[] | null {
     if (Array.isArray(data.entries)) {
-        return [...data.entries].reverse().map(j => ({
-            id: j.id,
-            note: `added by ${j.by} · ${new Date(j.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
-        }));
+        return [...data.entries].reverse().map(j => ({ id: j.id, by: j.by, at: j.at }));
     }
     if (data.counts && typeof data.counts === 'object') {
         return Object.entries(data.counts)
             .filter(([, count]) => count > 0)
             .sort((a, b) => b[1] - a[1])
-            .map(([id, count]) => ({ id, note: `collected ${count}× by the crew` }));
+            .map(([id, count]) => ({ id, count }));
     }
     return null;
+}
+
+/** The note under a shared row, written in the visitor's language. */
+function rowNote(row: SharedRow, s: Strings, locale: string) {
+    if (row.count !== undefined) return s.routes.journal.collected(row.count);
+    const time = new Date(row.at ?? 0).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    return s.routes.journal.addedBy(row.by ?? '?', time);
 }
 
 /** /journal — your field journal, plus the journal shared with friends through the API. */
 export function JournalPage() {
     const { journal } = useProgress();
+    const s = useT();
+    const locale = localeOf(useLang());
+    const localize = useLocalize();
+    const j = s.routes.journal;
     const [shared, setShared] = useState<SharedRow[] | null>(null);
 
     useEffect(() => {
@@ -43,28 +54,27 @@ export function JournalPage() {
             .catch(() => setShared(null));
     }, [journal.length]);
 
-    const byId = (id: string) => TIMELINE_EVENTS.find(e => e.id === id);
+    const byId = (id: string) => { const e = TIMELINE_EVENTS.find(x => x.id === id); return e && localize(e); };
     return (
-        <RouteShell route="/journal" title="Journal">
+        <RouteShell route="/journal" title={j.title}>
             <section className="profile-card route-hero">
-                <span className="profile-label">FIELD JOURNAL</span>
-                <h1>{journal.length} record{journal.length === 1 ? '' : 's'} kept</h1>
-                <p>Add records from an achievement card (+25 points each). Friends can add to the shared journal from anywhere:</p>
-                <CurlTip command={'curl -d "id=higgs" <url>/journal'} />
+                <span className="profile-label">{j.label}</span>
+                <h1>{j.kept(journal.length)}</h1>
+                <p>{j.intro}</p>
             </section>
             <div className="profile-columns">
                 <section className="profile-card">
-                    <h2>Your journal</h2>
+                    <h2>{j.yours}</h2>
                     {journal.length ? <ol className="achievement-log">
-                        {journal.map(id => { const e = byId(id); return e && <li key={id} className="is-found"><span className="log-year">{yearText(e)}</span><div className="log-body"><Link to={`/exhibit/${id}`}><strong>{e.title}</strong></Link><small>{e.category}</small></div><span className="log-points">+25</span></li>; })}
-                    </ol> : <p className="route-empty">Nothing yet. Open an achievement and press “Add to journal”.</p>}
+                        {journal.map(id => { const e = byId(id); return e && <li key={id} className="is-found"><span className="log-year">{yearText(e)}</span><div className="log-body"><Link to={`/exhibit/${id}`}><strong>{e.title}</strong></Link><small>{s.categories[e.category]}</small></div><span className="log-points">+25</span></li>; })}
+                    </ol> : <p className="route-empty">{j.empty}</p>}
                 </section>
                 <section className="profile-card">
-                    <h2>Shared journal</h2>
-                    {shared === null ? <p className="route-empty">The shared journal needs the archive server (npm run dev or npm run serve).</p>
+                    <h2>{j.shared}</h2>
+                    {shared === null ? <p className="route-empty">{j.offline}</p>
                         : shared.length ? <ol className="achievement-log">
-                            {shared.map(j => { const e = byId(j.id); return e && <li key={j.id} className="is-found"><span className="log-year">{yearText(e)}</span><div className="log-body"><strong>{e.title}</strong><small>{j.note}</small></div><span className="log-points">📡</span></li>; })}
-                        </ol> : <p className="route-empty">No shared records yet.</p>}
+                            {shared.map((row, i) => { const e = byId(row.id); return e && <li key={`${row.id}-${i}`} className="is-found"><span className="log-year">{yearText(e)}</span><div className="log-body"><strong>{e.title}</strong><small>{rowNote(row, s, locale)}</small></div><span className="log-points">📡</span></li>; })}
+                        </ol> : <p className="route-empty">{j.sharedEmpty}</p>}
                 </section>
             </div>
         </RouteShell>

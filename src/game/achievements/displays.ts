@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import type { TimelineEvent } from '../data/timelineEvents';
-import { eraOf, type Era, type EraId } from './eras';
+import { eraOf, rarityOf, type Era, type EraId } from './eras';
+import { isMilestone } from './milestones';
 import { paint, PLACARD_FONTS, PLACARD_H, PLACARD_W } from './placards';
+import { loadPicture } from './pictures';
+import { onLangChange } from '../../i18n/i18n';
 
 /**
  * In-world achievement displays. Each era gets its own physical object
@@ -144,11 +147,14 @@ function placardMaterial(event: TimelineEvent, era: Era, kit: DisplayKit) {
     };
     const dormant = make('dormant');
     const revealed = make('revealed');
-    // Web fonts may finish loading after the museum opens: repaint once they are ready.
-    Promise.all(PLACARD_FONTS.map(f => document.fonts.load(f).catch(() => null))).then(() => {
+    // Web fonts and the achievement picture may arrive after the museum opens: repaint when both are ready.
+    const repaint = () => {
         paint(dormant.c, 'dormant', event, era); dormant.t.needsUpdate = true;
         paint(revealed.c, 'revealed', event, era); revealed.t.needsUpdate = true;
-    });
+    };
+    Promise.all([...PLACARD_FONTS.map(f => document.fonts.load(f).catch(() => null)), loadPicture(event.id)]).then(repaint);
+    // The placard text follows the FR/EN language switch.
+    const stopLang = onLangChange(repaint);
     const transparent = era.id === 'modern' || era.id === 'future';
     const material = new THREE.ShaderMaterial({
         vertexShader: vertex, fragmentShader: fragment,
@@ -160,7 +166,7 @@ function placardMaterial(event: TimelineEvent, era: Era, kit: DisplayKit) {
         transparent, depthWrite: !transparent, side: era.id === 'future' ? THREE.DoubleSide : THREE.FrontSide,
         blending: era.id === 'future' ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
-    return { material, textures: [dormant.t, revealed.t] };
+    return { material, textures: [dormant.t, revealed.t], stopLang };
 }
 
 function lightPool(kit: DisplayKit, color: string, w: number, h: number) {
@@ -254,7 +260,25 @@ export function buildAchievementDisplay(event: TimelineEvent, placement: [number
     const [ax, az] = displayAnchor(event, placement);
     group.position.set(ax, 2.25, az);
     group.rotation.y = rot;
-    const { material, textures } = placardMaterial(event, era, kit);
+    const { material, textures, stopLang } = placardMaterial(event, era, kit);
+    const rarity = rarityOf(event);
+    const milestone = isMilestone(event.id);
+    if (rarity === 'epic' || rarity === 'legendary') {
+        // Keep the rarity accent visible without washing out the surrounding gallery.
+        const major = rarity === 'legendary';
+        const auraMat = new THREE.MeshBasicMaterial({ color: era.palette.glow, transparent: true, opacity: major ? 0.07 : 0.035, side: THREE.DoubleSide, depthWrite: false });
+        const aura = new THREE.Mesh(new THREE.PlaneGeometry(major ? 3.05 : 2.82, major ? 1.95 : 1.78), auraMat);
+        aura.position.set(0, 0, -0.46); group.add(aura);
+        if (major) {
+            const crownMat = new THREE.MeshBasicMaterial({ color: era.palette.accent, transparent: true, opacity: 0.9 });
+            const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), crownMat);
+            crown.position.set(0, 1.02, 0.06); group.add(crown);
+        }
+    }
+    if (milestone) {
+        const points = [new THREE.Vector3(-1.43, -0.92, 0.04), new THREE.Vector3(1.43, -0.92, 0.04), new THREE.Vector3(1.43, 0.92, 0.04), new THREE.Vector3(-1.43, 0.92, 0.04)];
+        group.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0xe18dcc, transparent: true, opacity: 0.9 })));
+    }
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.625), material);
     group.add(panel);
     const { animate } = BUILDERS[era.id](group, panel, kit, era);
@@ -280,6 +304,6 @@ export function buildAchievementDisplay(event: TimelineEvent, placement: [number
             speed = animated ? 1 / era.revealSeconds : 0;
             if (!animated) uniform.value = target;
         },
-        dispose: () => { textures.forEach(t => t.dispose()); material.dispose(); },
+        dispose: () => { stopLang(); textures.forEach(t => t.dispose()); material.dispose(); },
     };
 }

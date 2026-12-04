@@ -39,6 +39,10 @@
 .ach-journal:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
 .ach-journal:disabled { background: transparent; color: var(--accent); cursor: default; }
 .ach-help { display: block; margin-top: 14px; color: var(--muted); font: 8px 'DM Mono', monospace; letter-spacing: .16em; opacity: .7; }
+.ach-milestone { display: inline-block; margin-left: 9px; padding: 3px 6px; border: 1px solid #e18dcc88; border-radius: 4px; color: #f1b8df; font: 8px 'DM Mono', monospace; letter-spacing: .1em; }
+.ach-card.is-milestone { border-color: #e18dccaa; box-shadow: 0 0 0 1px #e18dcc22, 0 20px 60px #000a; }
+.ach-card.is-milestone .ach-date { color: #e18dcc; -webkit-text-fill-color: #e18dcc; background: none; text-shadow: none; }
+.ach-card.is-milestone .ach-title { text-shadow: 0 0 12px #e18dcc22; }
 
 /* Legendary achievements carry a slow pulse in their era's accent colour. */
 .rarity-legendary .ach-pips i.on { animation: ach-pip 2.4s ease-in-out infinite; }
@@ -285,3 +289,23 @@
 @media (prefers-reduced-motion: reduce) {
   .challenge-card, .finale, .finale *, .npc-bubble { animation: none !important; }
 }
+
+/* Representative picture of the achievement (emoji badge). */
+.ach-icon { float: right; display: grid; place-items: center; width: 64px; height: 64px; margin: 2px 30px 6px 12px; border-radius: 50%; font-size: 34px; line-height: 1; background: radial-gradient(circle, rgba(255,255,255,.12), rgba(255,255,255,.02) 70%); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 35%, transparent); }
+.era-ancient .ach-icon { background: radial-gradient(circle, rgba(255,240,210,.5), rgba(120,80,30,.15) 70%); filter: sepia(.35); }
+.era-digital .ach-icon { border-radius: 6px; image-rendering: pixelated; }
+.challenge-icon { display: grid; place-items: center; width: 70px; height: 70px; margin: 4px auto 10px; border-radius: 50%; font-size: 38px; line-height: 1; background: radial-gradient(circle, rgba(98,227,255,.18), rgba(98,227,255,.02) 70%); box-shadow: 0 0 0 1px rgba(98,227,255,.5), 0 0 26px rgba(98,227,255,.3); animation: challenge-icon-bob 2.4s ease-in-out infinite; }
+@keyframes challenge-icon-bob { 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .challenge-icon { animation: none; } }
+
+/* Achievement pictures on cards (see AchievementPicture). */
+.future-thumb { background-repeat: no-repeat; border-radius: 10px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, #62e3ff) 60%, transparent), 0 0 26px color-mix(in srgb, var(--accent, #62e3ff) 35%, transparent); }
+.ach-picture { float: right; width: min(150px, 34%); max-height: 190px; object-fit: contain; background: rgba(0,0,0,.35); margin: 2px 30px 10px 14px; }
+.challenge-picture { display: block; width: min(210px, 70%); max-height: 170px; margin: 2px auto 12px; object-fit: contain; background: rgba(0,0,0,.35); }
+
+/* Key capabilities list (e.g. Doc Agent) */
+.ach-highlights { margin: -6px 0 16px; padding: 0 0 0 18px; display: grid; gap: 4px; font-size: 13px; line-height: 1.45; opacity: .92; }
+.ach-highlights li::marker { color: var(--accent); }
+.era-digital .ach-highlights { font: 18px/1.15 'VT323', monospace; color: var(--accent); }
+.era-modern .ach-highlights { color: #cfe6ff; font-family: 'DM Sans', sans-serif; }
+.era-future .ach-highlights { color: #b5f3ff; font-family: 'DM Sans', sans-serif; }

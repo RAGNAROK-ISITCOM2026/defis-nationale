@@ -5,6 +5,7 @@ import { CATEGORIES, TIMELINE_EVENTS, yearText, type Category, type TimelineEven
  * Which achievements carry a challenge is decided per expedition (seeded by its start time),
  * so every run is different but reloading the page does not reroll it.
  */
+/** `prompt` is the English text; the UI shows challengeText() from i18n/content.ts instead. */
 export type QuizChallenge = {
     id: string; kind: 'year' | 'first' | 'field'; eventId: string;
     prompt: string; options: string[]; answer: string; points: number;
@@ -43,8 +44,9 @@ function quiz(event: TimelineEvent, r: () => number): QuizChallenge {
     }
     if (pick === 1) {
         const rival = shuffle(others.filter(e => e.year !== event.year), r)[0];
-        const answer = event.year < rival.year ? event.title : rival.title;
-        return { id: `${event.id}:first`, kind: 'first', eventId: event.id, prompt: 'Which came first?', options: shuffle([event.title, rival.title], r), answer, points: 100 };
+        // Options are event ids so the question can be shown in any language (see i18n/content.ts).
+        const answer = event.year < rival.year ? event.id : rival.id;
+        return { id: `${event.id}:first`, kind: 'first', eventId: event.id, prompt: 'Which came first?', options: shuffle([event.id, rival.id], r), answer, points: 100 };
     }
     const decoys = shuffle(CATEGORIES.filter(c => c !== event.category), r).slice(0, 3);
     return { id: `${event.id}:field`, kind: 'field', eventId: event.id, prompt: `Which field of discovery does “${event.title}” belong to?`, options: shuffle([event.category, ...decoys], r), answer: event.category, points: 100 };

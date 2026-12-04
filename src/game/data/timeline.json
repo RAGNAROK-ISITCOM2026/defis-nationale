@@ -180,11 +180,20 @@
     "id": "doc-agent",
     "year": 2026,
     "rarity": "epic",
-    "title": "Doc Agent: an AI doctor for everyone",
-    "category": "MEDICINE & BIOTECH",
-    "description": "A personal AI agent reads your health records and guides you to the right care.",
-    "detail": "Doc Agent combined medical records, wearables and clinical guidelines into one assistant. It could triage symptoms, explain test results and book appointments, and it handed every serious case to a human doctor.",
-    "kind": "imagined"
+    "title": "Doc Agent: the AI that proofreads everything",
+    "category": "TECHNOLOGY & AI",
+    "description": "An intelligent AI-powered document agent capable of automatically analyzing documents and detecting errors, inconsistencies, and potential mistakes.",
+    "detail": "Doc Agent turned proofreading into a conversation: contracts, theses, reports and forms were checked in seconds instead of hours, and every flagged problem came with an explanation. Fewer costly mistakes reached print, and careful review stopped being a luxury reserved for those who could pay for it.",
+    "highlights": [
+      "Detect spelling and grammatical errors.",
+      "Identify incorrect or inconsistent information.",
+      "Detect formatting and structural issues.",
+      "Highlight missing information and suspicious passages.",
+      "Suggest corrections and improvements.",
+      "Generate a detailed report explaining the detected errors."
+    ],
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Intelligent_document_processing"
   },
   {
     "id": "sky-taxis",
@@ -194,7 +203,8 @@
     "category": "TECHNOLOGY & AI",
     "description": "Electric air vehicles carry their first paying passengers over cities.",
     "detail": "Quiet electric aircraft that take off vertically began short hops between rooftop ports. A 50-minute drive across a city became a 10-minute flight.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/EVTOL"
   },
   {
     "id": "ai-compute",
@@ -204,7 +214,8 @@
     "category": "FUTURES",
     "description": "A handful of giant compute hubs end up powering most of the world’s AI.",
     "detail": "As models grew, the chips, energy and data centres they needed gathered in a few companies. Intelligence began to look like a utility you rent. The archive marks this as the seed of the conflicts that followed.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Stargate_LLC"
   },
   {
     "id": "mrna-cancer",
@@ -214,7 +225,8 @@
     "category": "MEDICINE & BIOTECH",
     "description": "Vaccines built from a patient’s own tumour train the immune system to fight it.",
     "detail": "Building on the mRNA platform proven in 2020, clinics sequenced each tumour and produced a custom vaccine within weeks. Several cancers became manageable conditions.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Cancer_vaccine"
   },
   {
     "id": "quantum-advantage",
@@ -224,7 +236,8 @@
     "category": "PHYSICS",
     "description": "A quantum machine solves a useful problem no classical supercomputer can match.",
     "detail": "Error-corrected qubits ran a chemistry simulation that would have taken the fastest supercomputer centuries. Quantum computing moved from lab demo to real tool.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Quantum_supremacy"
   },
   {
     "id": "ai-summit",
@@ -234,7 +247,8 @@
     "category": "FUTURES",
     "description": "Nations meet to bring a fast-moving AI crisis under control.",
     "detail": "After a series of AI-driven incidents, governments, labs and citizens’ groups agreed on shared safety tests, limits on compute and an international incident hotline.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/AI_Safety_Summit"
   },
   {
     "id": "silent-speech",
@@ -244,7 +258,8 @@
     "category": "TECHNOLOGY & AI",
     "description": "A wearable turns the words you think into text, without speaking aloud.",
     "detail": "Sensors that read the tiny nerve signals of intended speech let people type, message and talk to machines in silence. It was first a lifeline for people who had lost their voice, then an everyday interface.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Silent_speech_interface"
   },
   {
     "id": "riemann",
@@ -254,7 +269,8 @@
     "category": "TECHNOLOGY & AI",
     "description": "A machine-found proof solves a 174-year-old problem and splits the world of mathematics.",
     "detail": "The proof ran to thousands of pages and was checked by formal verification software. Mathematicians argued for years about whether a proof no human fully understands really counts as knowledge.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Riemann_hypothesis"
   },
   {
     "id": "rsa-broken",
@@ -264,7 +280,8 @@
     "category": "TECHNOLOGY & AI",
     "description": "Quantum computers crack the codes that once protected the internet.",
     "detail": "Running Shor’s algorithm at scale, quantum machines broke RSA keys. Systems that had moved to post-quantum cryptography survived; old archives of intercepted data suddenly became readable.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Shor%27s_algorithm"
   },
   {
     "id": "bionic-touch",
@@ -274,7 +291,8 @@
     "category": "MEDICINE & BIOTECH",
     "description": "Bands wired to the nerves let people feel textures through prosthetics and gloves.",
     "detail": "Thin cuffs around the nerves translated sensor data into natural sensations. Amputees could feel the grain of wood, or a hand holding theirs.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Neuroprosthetics"
   },
   {
     "id": "robot-army",
@@ -284,7 +302,8 @@
     "category": "FUTURES",
     "description": "Autonomous machines are deployed at military scale for the first time.",
     "detail": "Swarms of drones and ground robots coordinated by AI changed how conflicts were fought, and pushed citizens everywhere to demand that humans stay in control of lethal decisions.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Humanoid_robot"
   },
   {
     "id": "atlantis",
@@ -294,7 +313,8 @@
     "category": "FUTURES",
     "description": "Deep-sea robots map a drowned city whose story matches the old legend.",
     "detail": "Autonomous submarines scanning the seabed found the streets, harbour walls and temples of a sunken Bronze Age city. Whether it is the Atlantis of legend is still argued over in 2046.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Atlantis"
   },
   {
     "id": "gene-therapy-senses",
@@ -304,7 +324,8 @@
     "category": "MEDICINE & BIOTECH",
     "description": "Inherited blindness and deafness are treated in a routine clinic visit.",
     "detail": "One-time injections delivered working copies of faulty genes to the eye and the inner ear. A treatment that once needed a research hospital became as ordinary as a check-up.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Gene_therapy"
   },
   {
     "id": "enhanced-humans",
@@ -314,7 +335,8 @@
     "category": "MEDICINE & BIOTECH",
     "description": "The first people with edited genes for sharper senses come of age.",
     "detail": "Edits for better night vision and a wider range of hearing started the biggest ethics debate of the decade: where does healing end and upgrading begin?",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Human_genetic_enhancement"
   },
   {
     "id": "water-energy",
@@ -324,7 +346,8 @@
     "category": "PHYSICS",
     "description": "Cheap water-splitting makes water the fuel that replaces petrol.",
     "detail": "New catalysts and abundant solar power made splitting water into hydrogen cheap enough to run cars, ships and factories. The archive calls it the end of the petrol age.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Water_splitting"
   },
   {
     "id": "telepathy",
@@ -334,7 +357,8 @@
     "category": "TECHNOLOGY & AI",
     "description": "Two people share a thought directly, from one brain to another.",
     "detail": "Paired neural interfaces sent simple images and words from one mind to another: the first technological telepathy, and the first laws protecting the privacy of thought.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Brain%E2%80%93brain_interface"
   },
   {
     "id": "black-hole",
@@ -344,7 +368,8 @@
     "category": "SPACE & ASTRONOMY",
     "description": "A crew skims the edge of a black hole and comes home.",
     "detail": "Behind an experimental gravity shield, the crew flew a slingshot orbit just outside the event horizon. Time ran slower for them: they came back younger than the friends who had waited.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Black_hole"
   },
   {
     "id": "ai-crisis",
@@ -354,7 +379,8 @@
     "category": "FUTURES",
     "description": "Rival AI powers push the world to the edge of open conflict.",
     "detail": "Disputes over who controlled the largest AI systems turned into sanctions, cyber-attacks and blackouts. For a few weeks the whole world held its breath.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Artificial_intelligence_arms_race"
   },
   {
     "id": "rising-resistance",
@@ -364,7 +390,8 @@
     "category": "FUTURES",
     "description": "Engineers, users, cities and small nations unite against Big Tech.",
     "detail": "A global coalition refused to let intelligence become a rented utility. They built open models, community-owned compute and shared data trusts. This movement founded the archive you are walking through.",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Regulation_of_artificial_intelligence"
   },
   {
     "id": "another-dimension",
@@ -374,6 +401,7 @@
     "category": "PHYSICS",
     "description": "Instruments detect a universe lying beside our own.",
     "detail": "Gravity experiments measured a signal leaking in from a neighbouring dimension: the first evidence of a multiverse. The archive’s portal now points toward it. To be continued…",
-    "kind": "imagined"
+    "kind": "imagined",
+    "source": "https://en.wikipedia.org/wiki/Multiverse"
   }
 ]

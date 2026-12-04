@@ -34,7 +34,10 @@ function header(event: TimelineEvent): string[] {
 function sourceLines(event: TimelineEvent): string[] {
     if (!event.source) return [`  ${tone.faint('SOURCE')}  ${tone.cyan('◌ imagined by the 2046 curators')}`];
     const [first, ...rest] = wrap(event.source, 68);
-    return [`  ${tone.faint('SOURCE')}  ${tone.link(first)}`, ...rest.map(part => `          ${tone.link(part)}`)];
+    const links = [`  ${tone.faint('SOURCE')}  ${tone.link(first)}`, ...rest.map(part => `          ${tone.link(part)}`)];
+    // Imagined futures link to the real science behind them, not to a record of the event.
+    if (event.kind === 'imagined') return [`  ${tone.faint('SOURCE')}  ${tone.cyan('◌ imagined by the 2046 curators')} ${tone.dim('· learn more:')}`, ...links.map(l => l.replace('SOURCE', '      '))];
+    return links;
 }
 
 function journalLine(collectedBy: number | null): string {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { onLangChange } from '../../i18n/i18n';
 
 /**
  * Free-standing holograms of human achievements (a phone, an atom, a sky taxi…)
@@ -29,6 +30,37 @@ function holoKit(color: THREE.ColorRepresentation) {
 }
 
 type Kit = ReturnType<typeof holoKit>;
+
+/** A small, locally drawn image plate gives each 3D hologram a distinct illustrated reference. */
+function hologramArtwork(kind: HoloKind, caption: string, year: string, color: string) {
+    const canvas = document.createElement('canvas'); canvas.width = 384; canvas.height = 460;
+    const c = canvas.getContext('2d')!;
+    const bg = c.createLinearGradient(0, 0, 384, 460); bg.addColorStop(0, '#1a1240'); bg.addColorStop(1, '#080d21');
+    c.fillStyle = bg; c.fillRect(0, 0, 384, 460);
+    const glow = c.createRadialGradient(192, 174, 12, 192, 174, 170); glow.addColorStop(0, `${color}55`); glow.addColorStop(1, `${color}00`); c.fillStyle = glow; c.fillRect(0, 0, 384, 360);
+    c.strokeStyle = `${color}55`; c.lineWidth = 1;
+    for (let x = 24; x < 384; x += 24) { c.beginPath(); c.moveTo(x, 18); c.lineTo(x, 356); c.stroke(); }
+    for (let y = 26; y < 356; y += 24) { c.beginPath(); c.moveTo(18, y); c.lineTo(366, y); c.stroke(); }
+    c.strokeStyle = color; c.fillStyle = `${color}22`; c.lineWidth = 5; c.shadowColor = color; c.shadowBlur = 18; c.lineJoin = 'round';
+    const circle = (x: number, y: number, r: number) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke(); };
+    c.save(); c.translate(192, 176);
+    switch (kind) {
+        case 'phone': c.beginPath(); c.roundRect(-57, -106, 114, 212, 18); c.fill(); c.stroke(); c.strokeRect(-42, -78, 84, 145); circle(0, 87, 7); c.fillStyle = color; [-1, 0, 1].forEach((x, i) => circle(x * 22, -42 + Math.floor(i / 3) * 22, 5)); break;
+        case 'coin': circle(0, 0, 92); circle(0, 0, 76); c.font = 'bold 116px Georgia'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText('₿', 0, 7); break;
+        case 'atom': circle(0, 0, 12); [0, 60, 120].forEach(a => { c.save(); c.rotate(a * Math.PI / 180); c.beginPath(); c.ellipse(0, 0, 108, 42, 0, 0, Math.PI * 2); c.stroke(); circle(108, 0, 7); c.restore(); }); break;
+        case 'dna': for (let y = -112; y <= 112; y += 5) { const a = y * 0.035; const x1 = Math.sin(a) * 62, x2 = -x1; c.beginPath(); c.arc(x1, y, 2.8, 0, Math.PI * 2); c.arc(x2, y, 2.8, 0, Math.PI * 2); c.fill(); if (y % 20 === 0) { c.beginPath(); c.moveTo(x1, y); c.lineTo(x2, y); c.stroke(); } } break;
+        case 'neural': { const layers = [-2, -1, 0, 1, 2]; layers.forEach((row, i) => [-1, 0, 1].forEach(col => { const x = -96 + i * 48, y = (row * 32) + col * 5; if (i < 4) [-1, 0, 1].forEach(n => { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 48, y + n * 25); c.stroke(); }); circle(x, y, 6); })); break; }
+        case 'mirror': { c.translate(0, 24); for (let i = 0; i < 6; i++) { const x = (i - 2.5) * 32; c.beginPath(); c.moveTo(x, 72); c.lineTo(0, -75); c.stroke(); c.beginPath(); c.moveTo(x - 18, 85); c.lineTo(x + 18, 85); c.stroke(); } c.beginPath(); c.moveTo(-73, -78); c.lineTo(73, -78); c.lineTo(0, -108); c.closePath(); c.fill(); c.stroke(); break; }
+        case 'skytaxi': c.beginPath(); c.roundRect(-72, -22, 144, 54, 24); c.fill(); c.stroke(); c.beginPath(); c.ellipse(0, -24, 39, 25, 0, Math.PI, 0); c.fill(); c.stroke(); [-80, 80].forEach(x => { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, -62); c.stroke(); c.beginPath(); c.ellipse(x, -65, 44, 6, 0, 0, Math.PI * 2); c.stroke(); }); break;
+        case 'robot': c.strokeRect(-56, -107, 112, 82); c.beginPath(); c.moveTo(-35, -67); c.lineTo(-10, -67); c.moveTo(10, -67); c.lineTo(35, -67); c.stroke(); c.strokeRect(-68, -8, 136, 104); c.beginPath(); c.moveTo(-45, 96); c.lineTo(-45, 123); c.moveTo(45, 96); c.lineTo(45, 123); c.moveTo(0, -107); c.lineTo(0, -131); circle(0, -137, 7); c.stroke(); break;
+    }
+    c.restore(); c.shadowBlur = 0;
+    c.fillStyle = '#f0e8ff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.font = '700 23px Orbitron, monospace'; c.fillText(year, 24, 393);
+    c.fillStyle = color; c.font = '600 13px "DM Mono", monospace'; c.fillText(caption.slice(0, 27), 24, 421);
+    c.strokeStyle = `${color}bb`; c.lineWidth = 2; c.strokeRect(8, 8, 368, 444);
+    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
+    return texture;
+}
 
 const MODELS: Record<HoloKind, (k: Kit) => Parts> = {
     phone: k => {
@@ -152,7 +184,7 @@ function labelSprite(text: string, sub: string, color: string) {
 }
 
 /** A projector pedestal with a floating hologram of `kind` and a caption. */
-export function buildHoloModel(kind: HoloKind, caption: string, year: string, color: string, projectorMat: THREE.Material): HoloModel {
+export function buildHoloModel(kind: HoloKind, caption: () => string, year: string, color: string, projectorMat: THREE.Material): HoloModel {
     const group = new THREE.Group();
     const k = holoKit(color);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.5, 40), projectorMat); base.position.y = 0.25; group.add(base);
@@ -163,13 +195,26 @@ export function buildHoloModel(kind: HoloKind, caption: string, year: string, co
 
     const { root, spinners } = MODELS[kind](k);
     const holder = new THREE.Group(); holder.position.y = 1.55; holder.add(root); group.add(holder);
-    const label = labelSprite(year, caption, color); label.position.y = 2.45; group.add(label);
+    const label = labelSprite(year, caption(), color); label.position.y = 2.45; group.add(label);
+
+    const art = hologramArtwork(kind, caption(), year, color);
+    const artPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.08), new THREE.MeshBasicMaterial({ map: art, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    artPanel.position.set(-0.88, 1.6, 0.08); group.add(artPanel);
+    const artFrame = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 1.14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    artFrame.position.set(-0.88, 1.6, 0.04); group.add(artFrame);
 
     const count = 40;
     const pts = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) { const a = Math.random() * Math.PI * 2, r = 0.2 + Math.random() * 0.5; pts[i * 3] = Math.cos(a) * r; pts[i * 3 + 1] = 0.55 + Math.random() * 1.6; pts[i * 3 + 2] = Math.sin(a) * r; }
     const particles = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pts, 3)), new THREE.PointsMaterial({ color, size: 0.025, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
     group.add(particles);
+
+    // Redraw the caption textures when the visitor switches between French and English.
+    const stopLang = onLangChange(() => {
+        const next = labelSprite(year, caption(), color);
+        label.material.map?.dispose(); label.material.map = next.material.map; label.material.needsUpdate = true; next.material.dispose();
+        artPanel.material.map?.dispose(); artPanel.material.map = hologramArtwork(kind, caption(), year, color); artPanel.material.needsUpdate = true;
+    });
 
     const phase = Math.random() * 10;
     return {
@@ -188,8 +233,8 @@ export function buildHoloModel(kind: HoloKind, caption: string, year: string, co
         },
         dispose: () => {
             group.traverse(o => { if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Points) o.geometry.dispose(); });
-            [k.fill, k.solid, k.line, beamMat, (particles.material as THREE.Material), label.material].forEach(m => m.dispose());
-            label.material.map?.dispose();
+            [k.fill, k.solid, k.line, beamMat, (particles.material as THREE.Material), label.material, artPanel.material, artFrame.material].forEach(m => m.dispose());
+            stopLang(); label.material.map?.dispose(); artPanel.material.map?.dispose();
         },
     };
 }
