@@ -94,3 +94,33 @@ test('on Vercel without storage credentials the journal refuses instead of fakin
     const store = storeFromEnv({ VERCEL: '1' });
     await assert.rejects(store.readCounts(), JournalUnavailableError);
 });
+
+const CONTEXT = { host: 'x', origin: 'https://x', now: new Date() };
+const tunnelRows = (year: number) => capsuleFrames(CONTEXT, year).map(frame => stripAnsi(frame.line)).filter(line => line.includes('║'));
+
+test('the capsule tunnel shows each year once, even on a short jump', () => {
+    for (const target of [2046, 2006, 2030]) {
+        const years = tunnelRows(target).map(line => /║ (\d{4}) ║/.exec(line)?.[1]).filter(Boolean);
+        assert.equal(new Set(years).size, years.length, `repeated year jumping to ${target}: ${years}`);
+        assert.match(tunnelRows(target).at(-1) ?? '', new RegExp(`║ ${target} ║`), `last tunnel row jumping to ${target}`);
+    }
+});
+
+test('the capsule star field has no fixed first column', () => {
+    assert.ok(new Set(tunnelRows(2046).map(line => line[0])).size > 1);
+});
+
+test('exhibit stars keep their meaning without colour', async () => {
+    const store = createMemoryStore();
+    assert.match(await (await get('/exhibit/higgs?plain', store)).text(), /JOURNAL ☆{8} collected by 0/);
+    await post('/journal', 'id=higgs', store);
+    assert.match(await (await get('/exhibit/higgs?plain', store)).text(), /JOURNAL ★☆{7} collected by 1/);
+});
+
+test('every screen opens with the status bar and ends with the route bar', async () => {
+    for (const path of SCREENS.filter(path => !path.startsWith('/capsule'))) {
+        const lines = stripAnsi(await (await get(path)).text()).split('\n').filter(line => line.trim());
+        assert.match(lines[0], /◆ CHRONICLE ARCHIVE/, path);
+        assert.match(lines.at(-1) ?? '', /\/timeline .*\/journal .*\/capsule\/2046 +\?plain$/, path);
+    }
+});

@@ -155,7 +155,7 @@ and the browser got the normal site with status 200.
 | Server code | none (static only) | Vercel Routing Middleware |
 | Journal | per browser tab, lost on reload | shared crew journal in Redis, visible to curl and the 3D museum |
 | Website for browsers | the 3D museum | the same 3D museum, plus crew counts |
-| Tests | none | 13 `node:test` checks tied to the challenge rules |
+| Tests | none | 17 `node:test` checks tied to the challenge rules |
 | New npm dependencies | — | none |
 
 ---
@@ -217,13 +217,25 @@ not only `curl`. Paths that contain a dot (`/assets/index-….js`, `/style.css`,
 Each URL path is one screen. Every screen is a **pure function that returns an
 array of lines**. It does no I/O, so tests can check it as plain strings.
 
+Every screen except the capsule shares the same frame, a layout inspired by
+terminal dashboards such as `htop`/`abtop`:
+
+- **status bar** (first line): `◆ CHRONICLE ARCHIVE › TIMELINE … ◷ 01:50 Paris  14 ◆  6 ★`,
+  i.e. where you are, the Paris clock, the exhibit count and, when the screen
+  already read the journal, the total number of collections;
+- **numbered panels** (`¹MISSION`, `²ARCHIVE`, `³COMMANDS`, …): rounded frames with
+  the section title in the top border, sometimes two half-width panels side by side;
+- **route bar** (last line): every route, with the current one lit. It uses
+  concrete paths (`/exhibit/higgs`, `/capsule/2046`), never `<placeholders>`, so it
+  can be pasted and the root never contains anything that looks like an HTML tag.
+
 | Command | Screen | File |
 |---|---|---|
-| `curl SITE` or `/help` | Home: block-letter logo, 3-line pitch, command list | `src/terminal/screens.ts` |
-| `curl SITE/timeline` | Axis 2006 → 2046 plus a table, split into "Recent past" and "Futures wing" | `src/terminal/screens.ts` |
-| `curl SITE/exhibit/higgs` or `/exhibit/2012` | One exhibit: ASCII art for its category, big year, text, source, crew count, prev/next | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` |
-| `curl SITE/journal` | The crew's shared journal: progress bar and ranked bars | `src/terminal/journalScreen.ts` |
-| `curl -d "id=higgs" SITE/journal` | Same journal, topped by a red "ARCHIVED" stamp | `src/terminal/journalScreen.ts` |
+| `curl SITE` or `/help` | Home: block-letter logo, `¹MISSION` pitch beside `²ARCHIVE` stats, `³COMMANDS` table. Does not read the journal, so the elimination route never waits on Redis | `src/terminal/screens.ts` |
+| `curl SITE/timeline` | Axis 2006 → 2046 with a braille sparkline of journal counts above it, then two tables (recent past, futures wing) with a ★ column; the 2026 "you are here" row is highlighted | `src/terminal/screens.ts` |
+| `curl SITE/exhibit/higgs` or `/exhibit/2012` | One exhibit: ASCII art for its category, big year, text, source, crew stars (★ collected, ☆ empty), prev/next (the timeline at either end) | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` |
+| `curl SITE/journal` | The crew's shared journal: `¹PROGRESS` and `²BY WING` panels, `³COLLECTED` table with gradient bars, `⁴STILL IN THE ARCHIVE` | `src/terminal/journalScreen.ts` |
+| `curl -d "id=higgs" SITE/journal` | Same journal, topped by a red "ARCHIVED" stamp; the collected row is highlighted with `+1` | `src/terminal/journalScreen.ts` |
 | `curl SITE/capsule/2046` | Time-jump animation, then the exhibit you land on | `src/terminal/capsule.ts` |
 | any other path | 404 with the command list | `src/terminal/screens.ts` |
 
@@ -236,6 +248,13 @@ so the jury can copy and paste them.
 
 - `SCREEN_WIDTH = 80`. Every helper (`box`, `rule`, `center`, `padEnd`) measures
   the **visible** width, with ANSI codes stripped.
+- `box` takes a `width`, so `sideBySide` can place two 40-column panels in one
+  row; `numbered` writes the superscript section title; `truncate` cuts table
+  cells with `…`; `gradientMeter` and `sparkGlyph` draw the bars and braille columns.
+- The highlighted row (`highlightRow`) sets its text colour together with its
+  dark background, so it stays readable on light themes; `?plain` keeps the `►`
+  marker, so the selection is still visible without colour.
+- Meaning never depends on colour alone: empty journal stars are `☆`, not a dim `★`.
 - `wrap()` word-wraps text and **hard-splits words longer than the line**. Long
   source URLs (the FDA one is about 118 characters) would otherwise go past 80.
 - Colours are 256-colour codes, and each one resets only the foreground, so
@@ -253,8 +272,14 @@ so the jury can copy and paste them.
 
 `src/terminal/capsule.ts` builds a list of frames (`{ line, delayMs }`).
 `router.ts` sends them as a **stream** (`ReadableStream`), waiting between
-lines. Total time is about 5 s (a test enforces less than 7 s), well under the
-10 s limit.
+lines. The longest jump takes about 4.5 s (a test enforces less than 7 s),
+well under the 10 s limit.
+
+The tunnel has one row per year jumped (at least 8, at most 24 rows). On a
+short jump several rows round to the same year: only the first shows it, the
+others show a blank `║ ┈┈┈┈ ║` gauge, and the destination is kept for the
+last row. So no year is printed twice and the tunnel always ends on the
+destination.
 
 The animation **never moves the cursor up**. The brief says the jury first
 reads a *recorded copy* in which only colours are rendered. An animation that
@@ -275,8 +300,9 @@ tunnel; recorded, it reads top to bottom as a tunnel, then a final card.
 ```
 
 The star field uses a seeded pseudo-random generator, so the recorded copy is
-identical on every run. If a host buffers the stream, curl prints everything
-at once after about 5 s, and the output is still correct.
+identical on every run. Its first draw is discarded: from a small seed it is
+always tiny, which used to put a star in column 0 of every row. If a host buffers the stream, curl prints everything
+at once after a few seconds, and the output is still correct.
 
 ---
 
@@ -383,7 +409,7 @@ curl localhost:3000
 curl -d "id=higgs" localhost:3000/journal
 
 npm run dev-nolog     # website on :8080; /api is proxied to :3000 (vite/config.dev.mjs)
-npm test              # 13 tests, node:test, no extra dependency
+npm test              # 17 tests, node:test, no extra dependency
 ```
 
 `scripts/serve-terminal.ts` turns Node HTTP requests into web `Request`
@@ -402,6 +428,9 @@ other way round.
 | store down → writes 503 with no stamp, reads still render | failure behaviour |
 | `?plain` has no ANSI codes | readability |
 | capsule total delay < 7 s | 10 s limit |
+| the tunnel shows each year once and ends on the destination; the star field has no fixed first column | animation regressions |
+| `?plain` exhibit shows `☆` for empty stars | meaning without colour |
+| every screen but the capsule starts with the status bar and ends with the route bar | consistent journey |
 | on Vercel without credentials, the journal refuses instead of faking state | shared state is real |
 | browser → `x-middleware-next: 1`, assets pass through, curl → terminal | regression for the 500 |
 
@@ -434,5 +463,5 @@ other way round.
 | Home (elimination) | — | `/`: app name, 3-line pitch, command list, no HTML |
 | Journey | 6 | `/timeline`, `/exhibit/<id or year>`, `/journal`, `/capsule/<year>`, real content from `timelineEvents.ts` |
 | Interaction | 6 | `curl -d "id=…" /journal` ↔ museum "Add story to journal", one shared Redis journal |
-| Flair | 6 | gradient block logo, category ASCII art, colour roles, timeline axis, ARCHIVED stamp, bars, streamed time-jump tunnel |
+| Flair | 6 | dashboard layout (status bar, numbered panels, route bar, highlighted rows, braille sparkline, gradient bars), gradient block logo, category ASCII art, colour roles, timeline axis, ARCHIVED stamp, bars, streamed time-jump tunnel |
 | Link to the national theme | 2 | the terminal *is* the museum of human achievement 2006 ↔ 2046: same exhibits, sources, imagined futures |
