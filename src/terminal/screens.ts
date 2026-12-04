@@ -51,7 +51,7 @@ export function curlHint(context: ScreenContext, path: string, form?: string): s
     return `curl ${tone.amber(curlCommand(context, path, form).slice('curl '.length))}`;
 }
 
-export type Place = 'home' | 'timeline' | 'exhibit' | 'journal' | 'capsule' | 'profile';
+export type Place = 'home' | 'timeline' | 'exhibit' | 'journal' | 'capsule' | 'spin' | 'profile';
 
 const PARIS_CLOCK = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
@@ -71,14 +71,15 @@ export function statusBar(context: ScreenContext, place: string, counts?: CrewCo
 
 const NAV_ITEMS: readonly (readonly [Place, string, string])[] = [
     ['home', '⌂', '/'], ['timeline', '≡', '/timeline'], ['exhibit', '◆', '/exhibit/higgs'],
-    ['journal', '✎', '/journal'], ['capsule', '✦', '/capsule/2046'], ['profile', '◉', '/profile'],
+    ['journal', '✎', '/journal'], ['capsule', '✦', '/capsule'], ['spin', '⟲', '/spin'], ['profile', '◉', '/profile'],
 ];
 
 /**
  * Last lines of every screen: every route, with the current one lit. Concrete
  * paths rather than <placeholders>, so they can be pasted and the root never
- * contains anything that looks like an HTML tag. Six routes only fit 80
- * columns with two-space gaps, so ?plain is listed on the home screen instead.
+ * contains anything that looks like an HTML tag. Seven routes fill the 80
+ * columns exactly with two-space gaps, so the capsule is listed as /capsule
+ * (2046 by default) and ?plain only on the home screen.
  */
 export function navBar({ lang }: ScreenContext, current?: Place): string[] {
     const items = NAV_ITEMS.map(([place, icon, path]) =>
@@ -120,6 +121,7 @@ export function commandList(context: ScreenContext): Command[] {
         { usage: curlCommand(context, '/journal'), purpose: t.journal },
         { usage: curlCommand(context, '/journal', 'id=higgs'), purpose: t.collect },
         { usage: curlCommand(context, '/capsule/2046'), purpose: `${t.capsule} ${tone.gold('✦')}` },
+        { usage: curlCommand(context, '/spin'), purpose: `${t.spin} ${tone.gold('⟲')}` },
         { usage: curlCommand(context, '/profile'), purpose: t.profile },
         { usage: curlCommand(context, '/?plain'), purpose: t.plain },
         { usage: `curl ${other}`, purpose: TEXT[context.lang].langSwitch.label },

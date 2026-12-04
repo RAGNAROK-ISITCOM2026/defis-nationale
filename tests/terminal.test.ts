@@ -8,6 +8,9 @@ import { capsuleChallenge, capsuleFrames, challengeText } from '../src/terminal/
 import { TIMELINE_EVENTS } from '../src/game/data/timelineEvents.ts';
 import { capsuleQuestion } from '../src/game/achievements/challenges.ts';
 import { newlyCollected, parseCrewJournal } from '../src/journal/journalClient.ts';
+import { QUIZZES } from '../src/game/spin/spin.ts';
+import { parseAnswers, spinAnswerFrames, spinFrames } from '../src/terminal/spinScreen.ts';
+import { totalDelay } from '../src/terminal/effects.ts';
 
 // A realistic Vercel hostname, so width checks cover long copy-pastable commands.
 const SITE = 'https://defis-nationale-2026.vercel.app';
@@ -28,7 +31,7 @@ const brokenStore: JournalStore = {
     recordWin: async () => { throw new JournalUnavailableError('down'); },
 };
 
-const SCREENS_FR = ['/', '/help', '/timeline', '/journal', '/profile', '/capsule/2046', '/capsule/2006', '/capsule/2030', '/nowhere',
+const SCREENS_FR = ['/', '/help', '/timeline', '/journal', '/profile', '/capsule/2046', '/capsule/2006', '/capsule/2030', '/spin', '/spin/2039', '/nowhere',
     ...TIMELINE_EVENTS.map(event => `/exhibit/${event.id}`)];
 /** The same screen in English: French is the default, ?lang=en switches. */
 const en = (path: string) => `${path}${path.includes('?') ? '&' : '?'}lang=en`;
@@ -59,7 +62,7 @@ test('the root names the app, has no HTML and lists the commands, in French by d
         const start = mission.findIndex(line => line.includes('MISSION'));
         assert.equal(mission.slice(start + 1).findIndex(line => line.startsWith('╰')), 3, `${path}: the purpose takes exactly three lines`);
         assert.match(mission[start + 5], commands, `${path}: the commands follow the purpose directly`);
-        for (const route of ['/timeline', '/exhibit/higgs', '/journal', '/capsule/2046', '/profile']) assert.ok(text.includes(`curl ${SITE}${route}${suffix}`), `${path} ${route}`);
+        for (const route of ['/timeline', '/exhibit/higgs', '/journal', '/capsule/2046', '/spin', '/profile']) assert.ok(text.includes(`curl ${SITE}${route}${suffix}`), `${path} ${route}`);
     }
 });
 
@@ -164,7 +167,7 @@ test('every screen ends with the route bar, and all but the capsule open with th
     for (const path of SCREENS) {
         const lines = stripAnsi(await (await get(path)).text()).split('\n').filter(line => line.trim());
         if (!path.startsWith('/capsule')) assert.match(lines[0], /◆ CHRONICLE ARCHIVE/, path);
-        assert.match(lines.at(-1) ?? '', /\/timeline .*\/journal .*\/capsule\/2046 .*\/profile$/, path);
+        assert.match(lines.at(-1) ?? '', /\/timeline .*\/journal .*\/capsule .*\/spin .*\/profile$/, path);
     }
 });
 
@@ -429,4 +432,69 @@ test('Doc Agent links to the app on one copyable line, as the web card does', as
     const fr = stripAnsi(await (await get('/exhibit/doc-agent')).text());
     assert.match(fr, /SOURCE  Essayer Doc Agent https:\/\/docagent\.buildcom\.tn\/workspace\n/);
     assert.match(stripAnsi(await (await get(en('/exhibit/doc-agent'))).text()), /SOURCE  Try Doc Agent https:\/\/docagent\.buildcom\.tn\/workspace\n/);
+});
+
+// ── Lucky Time Spin, the web /spin game on curl ──
+
+const rightAnswers = (year: number) => QUIZZES[year].questions.map(question => question.c + 1).join(',');
+
+test('curl /spin spins the wheel and asks the five questions of the year it lands on', async () => {
+    const text = stripAnsi(await (await get('/spin')).text());
+    const year = Number(/ANNÉE SÉLECTIONNÉE · (\d{4})/.exec(text)?.[1]);
+    assert.ok(year >= 2006 && year <= 2046, text.slice(0, 200));
+    assert.match(text, /▼[\s\S]*▶ \d{4} ◀[\s\S]*▲/, 'the reel');
+    for (let i = 1; i <= 5; i++) assert.match(text, new RegExp(`QUESTION ${i} / 5`));
+    assert.ok(text.includes(`curl -d "answers=1,2,3,4,1" ${SITE}/spin/${year}`), 'the answer command names the drawn year');
+});
+
+test('every spin year shows the web quiz in each language, within 80 columns', async () => {
+    for (let year = 2006; year <= 2046; year++) {
+        const quiz = QUIZZES[year];
+        for (const lang of ['fr', 'en'] as const) {
+            const path = lang === 'en' ? en(`/spin/${year}`) : `/spin/${year}`;
+            const text = stripAnsi(await (await get(path)).text());
+            const question = quiz.questions[0].q;
+            const words = (typeof question === 'string' ? question : question[lang === 'en' ? 0 : 1]).split(' ').slice(0, 3).join(' ');
+            assert.ok(text.replace(/\s+/g, ' ').includes(words), `${path}: ${words}`);
+            for (const line of text.split('\n')) assert.ok(visibleWidth(line) <= SCREEN_WIDTH, `${path}: ${line}`);
+            const answered = stripAnsi(await (await post(path, `answers=${rightAnswers(year)}`, createMemoryStore())).text());
+            for (const line of answered.split('\n')) assert.ok(visibleWidth(line) <= SCREEN_WIDTH, `POST ${path}: ${line}`);
+        }
+    }
+});
+
+test('a spin answer is scored with the web rules and ranks', async () => {
+    const perfect = stripAnsi(await (await post('/spin/2012', `answers=${rightAnswers(2012)}`, createMemoryStore())).text());
+    assert.match(perfect, /SCORE FINAL 50 \/ 50/);
+    assert.match(perfect, /Maître du temps/);
+    assert.match(perfect, /✺/, 'fireworks for a Master of Time');
+    const wrong = QUIZZES[2030].questions.map(question => ((question.c + 1) % 4) + 1).join(' ');
+    const missed = stripAnsi(await (await post(en('/spin/2030'), `answers=${wrong}`, createMemoryStore())).text());
+    assert.match(missed, /FINAL SCORE 0 \/ 50/);
+    assert.match(missed, /Rookie Archivist/);
+    assert.match(missed, /The right answer:/);
+    assert.match(missed, /WHY THIS YEAR MATTERS/);
+    assert.doesNotMatch(missed, /✺/);
+});
+
+test('spin answers must be five numbers from 1 to 4, and the year must be on the wheel', async () => {
+    assert.deepEqual(parseAnswers('2,1,4,3,1'), [1, 0, 3, 2, 0]);
+    assert.deepEqual(parseAnswers('2 1 4 3 1'), [1, 0, 3, 2, 0]);
+    assert.deepEqual(parseAnswers('21431'), [1, 0, 3, 2, 0]);
+    for (const bad of ['', '1,2,3', '1,2,3,4,5', '1,2,3,4,1,2', 'a,b,c,d,e']) assert.equal(parseAnswers(bad), null, bad);
+    const store = createMemoryStore();
+    assert.equal((await post('/spin/2012', 'answers=9', store)).status, 400);
+    assert.equal((await post('/spin', 'answers=1,1,1,1,1', store)).status, 404);
+    assert.equal((await get('/spin/1999')).status, 404);
+    assert.match(stripAnsi(await (await get(en('/spin/1999'))).text()), /only holds 2006 to 2046/);
+    // Playing writes nothing to the crew record.
+    await post('/spin/2012', `answers=${rightAnswers(2012)}`, store);
+    assert.deepEqual([await store.readCounts(), await store.readWins()], [{}, {}]);
+});
+
+test('the spin animations stay well under the 10 second limit', () => {
+    for (let year = 2006; year <= 2046; year++) {
+        assert.ok(totalDelay(spinFrames(CONTEXT, year, true)) < 4000, `GET /spin landing on ${year}`);
+        assert.ok(totalDelay(spinAnswerFrames(CONTEXT, year, QUIZZES[year].questions.map(q => q.c))) < 4000, `POST /spin/${year}`);
+    }
 });

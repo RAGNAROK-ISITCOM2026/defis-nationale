@@ -24,6 +24,9 @@ The same URL serves two clients. Browsers get the React site; `curl` gets the ar
 | `curl SITE/journal` | The crew's shared journal |
 | `curl -d "id=higgs" SITE/journal` | Collect a story (changes state) |
 | `curl SITE/capsule/2046` | Time-jump animation, ~5 s, append-only so recordings stay readable |
+| `curl SITE/spin` | Lucky Time Spin: the wheel picks a year, five questions about it |
+| `curl -d "answers=2,1,4,3,1" SITE/spin/2017` | Your score, rank and every explanation |
+| `curl SITE/profile` | The crew's score and rank |
 
 Add `?plain` to any screen to strip colours.
 

@@ -7,6 +7,8 @@ import type { Frame } from './effects.ts';
 import { exhibitFrames } from './exhibitScreen.ts';
 import { collectFrames, journalScreen } from './journalScreen.ts';
 import { profileScreen } from './profileScreen.ts';
+import { badAnswersLines, noSuchYearLines, parseAnswers, spinAnswerFrames, spinFrames, spinYear } from './spinScreen.ts';
+import { randomYear } from '../game/spin/spin.ts';
 import { curlHint, homeScreen, notFoundScreen, timelineFrames, type ScreenContext } from './screens.ts';
 import { TEXT, langFrom } from './text.ts';
 
@@ -54,6 +56,7 @@ async function renderGet(screen: string, argument: string, context: ScreenContex
         const [wins, counts] = await Promise.all([readWinsOrNull(store), clampYear(year) === MAX_YEAR ? readCountsOrNull(store) : undefined]);
         return { status: 200, frames: capsuleFrames(context, year, { wins, counts }) };
     }
+    if (screen === 'spin') return renderSpin(argument, context);
     if (screen === 'profile') {
         const [counts, wins] = await Promise.all([readCountsOrNull(store), readWinsOrNull(store)]);
         return { status: 200, lines: profileScreen(context, { counts, wins }) };
@@ -125,8 +128,25 @@ async function renderAnswer(argument: string, request: Request, context: ScreenC
  * traveller gets a 503 and is told nothing was recorded; we never print a
  * stamp for a collection that did not happen.
  */
+/** GET /spin draws a year and spins the wheel; GET /spin/<year> opens that year directly. */
+function renderSpin(argument: string, context: ScreenContext): Rendering {
+    if (!argument) return { status: 200, frames: spinFrames(context, randomYear(), true) };
+    const year = spinYear(argument);
+    return year ? { status: 200, frames: spinFrames(context, year, false) } : { status: 404, lines: noSuchYearLines(context, argument) };
+}
+
+/** POST /spin/<year>: scores the five answers. Nothing is stored, so there is no failure direction to choose. */
+async function renderSpinAnswers(argument: string, request: Request, context: ScreenContext): Promise<Rendering> {
+    const year = spinYear(argument);
+    if (!year) return { status: 404, lines: noSuchYearLines(context, argument) };
+    const raw = await formField(request, 'answers');
+    const picks = parseAnswers(raw);
+    return picks ? { status: 200, frames: spinAnswerFrames(context, year, picks) } : { status: 400, lines: badAnswersLines(context, year, raw) };
+}
+
 async function renderPost(screen: string, argument: string, request: Request, context: ScreenContext, store: JournalStore): Promise<Rendering> {
     if (screen === 'capsule') return renderAnswer(argument, request, context, store);
+    if (screen === 'spin') return renderSpinAnswers(argument, request, context);
     if (screen !== 'journal') {
         return { status: 405, lines: ['', `  ${tone.red('✕')} ${TEXT[context.lang].errors.onlyPost}`, `  ${curlHint(context, '/journal', 'id=higgs')}`, ''] };
     }

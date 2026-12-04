@@ -42,7 +42,8 @@ function rowNote(row: SharedRow, s: Strings, locale: string) {
 export function JournalPage() {
     const { journal } = useProgress();
     const s = useT();
-    const locale = localeOf(useLang());
+    const lang = useLang();
+    const locale = localeOf(lang);
     const localize = useLocalize();
     const j = s.routes.journal;
     const [shared, setShared] = useState<SharedRow[] | null>(null);
@@ -61,6 +62,8 @@ export function JournalPage() {
                 <span className="profile-label">{j.label}</span>
                 <h1>{j.kept(journal.length)}</h1>
                 <p>{j.intro}</p>
+                {/* The same command the terminal prints; ?lang=en keeps curl's answer in English, as on the terminal. */}
+                <p className="curl-tip"><span>$</span> <code>{lang === 'en' ? `curl -d "id=higgs" "${window.location.origin}/journal?lang=en"` : `curl -d "id=higgs" ${window.location.origin}/journal`}</code></p>
             </section>
             <div className="profile-columns">
                 <section className="profile-card">

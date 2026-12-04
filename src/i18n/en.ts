@@ -277,7 +277,7 @@ export const en = {
             yours: 'Your journal',
             empty: 'Nothing yet. Open an achievement and press “Add to journal”.',
             shared: 'Shared journal',
-            offline: 'The shared journal needs the archive server (npm run dev or npm run serve).',
+            offline: 'The shared journal is unreachable right now. Your own journal still works.',
             sharedEmpty: 'No shared records yet.',
             addedBy: (by: string, time: string) => `added by ${by} · ${time}`,
             collected: (n: number) => `collected ${n}× by the crew`,

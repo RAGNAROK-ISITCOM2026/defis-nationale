@@ -275,7 +275,7 @@ export const fr: Strings = {
             yours: 'Votre journal',
             empty: 'Rien pour l’instant. Ouvrez un accomplissement et appuyez sur « Ajouter au journal ».',
             shared: 'Journal partagé',
-            offline: 'Le journal partagé nécessite le serveur de l’archive (npm run dev ou npm run serve).',
+            offline: 'Le journal partagé est injoignable pour le moment. Votre journal personnel fonctionne toujours.',
             sharedEmpty: 'Aucune archive partagée pour l’instant.',
             addedBy: (by: string, time: string) => `ajouté par ${by} · ${time}`,
             collected: (n: number) => `collecté ${n} fois par l’équipage`,

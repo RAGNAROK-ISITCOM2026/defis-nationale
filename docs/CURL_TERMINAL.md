@@ -226,11 +226,12 @@ instead of the status bar), a layout inspired by terminal dashboards such as
   already read the journal, the total number of collections;
 - **numbered panels** (`¹MISSION`, `²COMMANDS`, …): rounded frames with
   the section title in the top border, sometimes two half-width panels side by side;
-- **route bar** (last line): all six routes, with the current one lit. It uses
-  concrete paths (`/exhibit/higgs`, `/capsule/2046`), never `<placeholders>`, so it
+- **route bar** (last line): all seven routes, with the current one lit. It uses
+  concrete paths (`/exhibit/higgs`, `/capsule`), never `<placeholders>`, so it
   can be pasted and the root never contains anything that looks like an HTML tag.
-  Six routes only fit 80 columns with two-space gaps, so `?plain` is listed in
-  the home `³COMMANDS` panel instead.
+  Seven routes fill the 80 columns exactly with two-space gaps, so the capsule
+  is listed as `/capsule` (2046 by default) and `?plain` only in the home
+  `³COMMANDS` panel.
 
 The screens carry the same content as the web routes: the timeline's **eras**
 and **rarity** (`src/game/achievements/eras.ts`), the exhibit's **gallery**
@@ -253,6 +254,8 @@ what the crew has recovered.
 | `curl -d "id=higgs" SITE/journal` | Streamed, only after the store saved it: "verifying exhibit" and "inking the archive stamp" log lines, the red "ARCHIVED" stamp coming down line by line, then the same journal (about 1.7 s); the collected row is highlighted with `+1` | `src/terminal/journalScreen.ts` |
 | `curl SITE/capsule/2046` | Time-jump animation, the era and the exhibit you land on, then `¹RECORDS` (that year's, or the two nearest), `²CAPSULE CHALLENGE` with numbered choices and how often the crew solved it; at 2046, an "INCOMING SIGNAL" that clears from noise over three lines, then the finale: the museum's closing text, "N / 36 achievements recovered by the crew" (left out when the journal is unreachable) and "TO BE CONTINUED · Chapter II · The Multiverse" | `src/terminal/capsule.ts` |
 | `curl -d "answer=4" SITE/capsule/2046` | Three fireworks burst over a correct answer, a short "SIGNAL LOST" static over a wrong one, then the verdict, every choice marked ✓/✕; a correct answer is saved to the shared crew record. The answer may be the number or the text; anything else is a 400 | `src/terminal/capsule.ts` |
+| `curl SITE/spin` | Lucky Time Spin, the web `/spin` game: `¹LUCKY TIME SPIN` with the rules, a reel of years that slows down and stops on a random year (gold for history, cyan for imagined years), "TIME SELECTED · 2017" in block letters with whether it is documented history or a museum scenario, then `²2017 · 5 QUESTIONS` (each with 4 numbered answers, and in imagined years a REAL SCIENCE or MUSEUM SCENARIO tag), the exhibits the quiz is about, and the answer command. `/spin/<year>` opens a year directly, without the reel; a year outside 2006–2046 is a 404. Questions, answers, explanations and ranks come from `src/game/spin/` and `spin` in `en.ts`/`fr.ts`, the files the web page uses | `src/terminal/spinScreen.ts` |
+| `curl -d "answers=2,1,4,3,1" SITE/spin/2017` | A scoring log, fireworks for a Master of Time (40 points or more), then `¹TIME REPORT` (score out of 50, right and wrong counts, rank and its note, as on the web), `²QUESTIONS` (each marked ✓/✕ with your answer, the right one and the explanation), `³WHY THIS YEAR MATTERS`, and "spin again". Answers may also be written `2 1 4 3 1` or `21431`; anything other than five numbers from 1 to 4 is a 400. The web adds the points to the traveller's museum score; curl has no traveller, so nothing is saved | `src/terminal/spinScreen.ts` |
 | `curl SITE/profile` | The crew's profile: `¹TRAVELLER` rank, `²TOTAL SCORE` with progress to the next rank, `³STATS`, `⁴FIELDS OF DISCOVERY` bars, `⁵HOW TO EARN POINTS` | `src/terminal/profileScreen.ts` |
 | any other path | 404 with the command list | `src/terminal/screens.ts` |
 
@@ -360,8 +363,10 @@ comes on top):
 | `curl -d "id=…" /journal` | verify and ink log, the stamp comes down | 1.7 s |
 | `curl -d "answer=…" /capsule/<year>` | fireworks (correct) or static (wrong) | 1.1 s / 0.6 s |
 | `/capsule/2046` | the time jump below, then the signal clearing from noise | 5.6 s |
+| `/spin` | the reel of years slowing down onto the drawn year, then the quiz | 2.9 s at most |
+| `curl -d "answers=…" /spin/<year>` | scoring log, fireworks for a Master of Time | 2.1 s at most |
 
-Tests keep each of the new ones under 2 s and the capsule under 7 s, well
+Tests keep each of the new ones under 2 s, the spin screens under 4 s and the capsule under 7 s, well
 inside the 10 s limit. Error responses (400, 404, 503) are never animated.
 
 `effects.ts` holds the shared effects: `logLine` (a boot-log step with a dotted
@@ -457,7 +462,9 @@ The "interaction" level requires an action that changes state and shows on
   The same poll gives the pages the crew record: `/exhibit/<id>` shows
   "collected by N travellers" and `/capsule/<year>` "solved by the crew N×",
   as their curl screens do. The web capsule asks the same year-seeded question
-  as curl.
+  as curl. The web `/journal` page prints the collect command with the
+  site's own address (`?lang=en` added in English), so a visitor of the website
+  can find the terminal side.
 
 ### Which store is used (`storeFromEnv`)
 
@@ -551,6 +558,7 @@ other way round.
 | the tunnel shows each year once and ends on the destination; the star field has no fixed first column | animation regressions |
 | `?plain` exhibit shows `☆` for empty stars | meaning without colour |
 | every screen ends with the route bar, and all but the capsule start with the status bar | consistent journey |
+| `/spin` lands on a year in range and asks its five questions; every one of the 41 years, in both languages, shows the web quiz within 80 columns, asked and answered; scoring and ranks follow the web; malformed answers are a 400, years off the wheel a 404, and playing writes nothing; both spin animations stay under 4 s | same content as the web |
 | the timeline has the three era rooms and ◆ rarity in `?plain`; an exhibit names its era, rarity and gallery | same content as the web |
 | the capsule shows records and a challenge; only 2046 shows the finale | same content as the web |
 | an exhibit shows its era years and material, its landmark badge, its highlights and a museum character's line; the timeline marks landmarks and the `2024–26` span; the 2046 finale has the museum's text and the crew count (none when the journal is down); Doc Agent's app link fits one copyable line | parity with the web museum |
@@ -580,6 +588,7 @@ other way round.
 | `src/terminal/effects.ts` | `Frame`, `reveal`, and the shared effects: log lines, seeded glitch, fireworks (pure) |
 | `src/terminal/capsule.ts` | Append-only time-jump animation, records, capsule challenge and its animated answer screen |
 | `src/terminal/profileScreen.ts` | The crew profile |
+| `src/terminal/spinScreen.ts` | Lucky Time Spin: the reel, a year's five questions and the scored time report |
 | `src/game/state/scoring.ts` | Points, ranks and the score, shared with the web profile |
 | `src/journal/journalStore.ts` | Storage adapter: Upstash REST, memory, unconfigured |
 | `src/journal/journalApi.ts` | `GET/POST /api/journal` for the web |
@@ -593,7 +602,7 @@ other way round.
 | Level | Points | Where |
 |---|---|---|
 | Home (elimination) | — | `/`: app name, 3-line pitch, command list, no HTML; in French by default (the challenge language), English with `?lang=en` |
-| Journey | 6 | `/timeline`, `/exhibit/<id or year>`, `/journal`, `/capsule/<year>`, `/profile`, real content from `timelineEvents.ts` |
+| Journey | 6 | `/timeline`, `/exhibit/<id or year>`, `/journal`, `/capsule/<year>`, `/spin`, `/profile`, real content from `timelineEvents.ts` |
 | Interaction | 6 | `curl -d "id=…" /journal` ↔ museum "Add story to journal", one shared Redis journal; `curl -d "answer=…" /capsule/<year>` saves to the shared crew record that `/profile` scores |
 | Flair | 6 | dashboard layout (status bar, numbered panels, route bar, highlighted rows, braille sparkline, gradient bars), gradient block logo, category ASCII art, colour roles, timeline axis, ARCHIVED stamp, bars, streamed time-jump tunnel, plus streamed effects on every action: retrieval log, departures-board timeline, stamp drop, fireworks, glitch signal |
 | Link to the national theme | 2 | the terminal *is* the museum of human achievement 2006 ↔ 2046: same exhibits, sources, imagined futures |

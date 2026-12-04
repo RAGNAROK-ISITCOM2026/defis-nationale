@@ -30,12 +30,12 @@ export function localizeEvent(event: TimelineEvent, lang: Lang): TimelineEvent {
 
 const EN = {
     livingMuseum: 'living museum',
-    place: { timeline: 'TIMELINE', journal: 'JOURNAL', profile: 'PROFILE', exhibit: 'EXHIBIT', capsule: 'CAPSULE', notFound: 'NOT FOUND' },
+    place: { timeline: 'TIMELINE', journal: 'JOURNAL', profile: 'PROFILE', exhibit: 'EXHIBIT', capsule: 'CAPSULE', spin: 'TIME SPIN', notFound: 'NOT FOUND' },
     langSwitch: { query: '', label: 'en français' },
     commands: {
         title: 'COMMANDS', cmd: 'CMD', what: 'WHAT',
         timeline: 'the whole timeline', exhibit: 'one exhibit, up close', journal: 'the crew\'s shared journal',
-        collect: 'collect a story', capsule: 'engage the time drive', profile: 'the crew\'s score and rank',
+        collect: 'collect a story', capsule: 'engage the time drive', spin: 'spin the wheel of time', profile: 'the crew\'s score and rank',
         plain: 'any screen, without colours',
     },
     home: {
@@ -112,7 +112,15 @@ const EN = {
         unsaved: (what: string) => `The journal could not be reached, so ${what}. Please try again.`,
         nothingSaved: 'nothing was saved', answerNotSaved: 'your answer was not saved',
         notAChoice: (answer: string) => `${answer} is not one of the choices.`, sendAnswer: 'Send an answer.', pickNumber: 'Pick a number:',
-        onlyPost: 'Only /journal and /capsule accept -d. Try:',
+        onlyPost: 'Only /journal, /capsule and /spin accept -d. Try:',
+    },
+    spin: {
+        answer: 'your five answers, in order →', yourAnswer: 'your answer:', example: 'one number per question, from 1 to 4',
+        badAnswers: (got: string) => `${got} is not five answers. Send one number from 1 to 4 per question, in order:`,
+        noAnswers: 'Send your five answers, one number from 1 to 4 per question, in order:',
+        outOfRange: (year: string) => `The wheel only holds 2006 to 2046, not ${year}.`,
+        scoring: 'scoring your answers', reading: 'reading the archive of', notSaved: 'played for fun on curl: nothing is saved',
+        seeIt: 'see it in the museum →', spinFirst: 'Spin the wheel first, then answer with the year it picks:',
     },
 };
 
@@ -120,12 +128,12 @@ export type TerminalText = typeof EN;
 
 const FR: TerminalText = {
     livingMuseum: 'musée vivant',
-    place: { timeline: 'FRISE', journal: 'JOURNAL', profile: 'PROFIL', exhibit: 'PIÈCE', capsule: 'CAPSULE', notFound: 'INTROUVABLE' },
+    place: { timeline: 'FRISE', journal: 'JOURNAL', profile: 'PROFIL', exhibit: 'PIÈCE', capsule: 'CAPSULE', spin: 'ROUE DU TEMPS', notFound: 'INTROUVABLE' },
     langSwitch: { query: 'lang=en', label: 'in English' },
     commands: {
         title: 'COMMANDES', cmd: 'CMD', what: 'QUOI',
         timeline: 'toute la frise', exhibit: 'une pièce, de près', journal: 'le journal partagé de l’équipage',
-        collect: 'collecter une histoire', capsule: 'lancer la machine temporelle', profile: 'score et rang de l’équipage',
+        collect: 'collecter une histoire', capsule: 'lancer la machine temporelle', spin: 'la roue du temps', profile: 'score et rang de l’équipage',
         plain: 'tout écran, sans couleurs',
     },
     home: {
@@ -202,7 +210,15 @@ const FR: TerminalText = {
         unsaved: (what: string) => `Le journal est injoignable, donc ${what}. Réessayez.`,
         nothingSaved: 'rien n’a été enregistré', answerNotSaved: 'votre réponse n’a pas été enregistrée',
         notAChoice: (answer: string) => `${answer} ne fait pas partie des choix.`, sendAnswer: 'Envoyez une réponse.', pickNumber: 'Choisissez un numéro :',
-        onlyPost: 'Seuls /journal et /capsule acceptent -d. Essayez :',
+        onlyPost: 'Seuls /journal, /capsule et /spin acceptent -d. Essayez :',
+    },
+    spin: {
+        answer: 'vos cinq réponses, dans l’ordre →', yourAnswer: 'votre réponse :', example: 'un numéro par question, de 1 à 4',
+        badAnswers: (got: string) => `${got} ne fait pas cinq réponses. Envoyez un numéro de 1 à 4 par question, dans l’ordre :`,
+        noAnswers: 'Envoyez vos cinq réponses, un numéro de 1 à 4 par question, dans l’ordre :',
+        outOfRange: (year: string) => `La roue ne contient que 2006 à 2046, pas ${year}.`,
+        scoring: 'correction de vos réponses', reading: 'lecture de l’archive', notSaved: 'joué pour le plaisir sur curl : rien n’est enregistré',
+        seeIt: 'à voir au musée →', spinFirst: 'Faites d’abord tourner la roue, puis répondez avec l’année tirée :',
     },
 };
 
