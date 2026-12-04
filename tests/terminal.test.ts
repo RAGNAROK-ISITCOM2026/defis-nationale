@@ -50,6 +50,7 @@ test('the root names the app, has no HTML and lists the commands', async () => {
     const mission = text.split('\n');
     const start = mission.findIndex(line => line.includes('MISSION'));
     assert.equal(mission.slice(start + 1).findIndex(line => line.startsWith('╰')), 3, 'the purpose takes exactly three lines');
+    assert.match(mission[start + 5], /²COMMANDS/, 'the commands follow the purpose directly');
     for (const path of ['/timeline', '/exhibit/higgs', '/journal', '/capsule/2046', '/profile']) assert.ok(text.includes(`curl ${SITE}${path}`), path);
 });
 

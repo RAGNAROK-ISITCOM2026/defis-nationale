@@ -2,7 +2,7 @@ import { TIMELINE_EVENTS, type TimelineEvent } from '../game/data/timelineEvents
 import { ERAS, RARITY, eraOf, rarityOf, type EraId } from '../game/achievements/eras.ts';
 import type { CrewCounts } from '../journal/journalStore.ts';
 import {
-    CYAN_GRADIENT, GOLD_GRADIENT, PANEL_INNER, SCREEN_WIDTH, band, bold, box, center, gradientMeter, highlightRow,
+    GOLD_GRADIENT, PANEL_INNER, SCREEN_WIDTH, band, bold, box, center, gradientMeter, highlightRow,
     numbered, padEnd, paint, sparkGlyph, tone, truncate, visibleWidth, type Paint,
 } from './ansi.ts';
 import { bigText } from './bigText.ts';
@@ -98,27 +98,6 @@ function renderCommands(commands: Command[], width: number): string[] {
 const commandsPanel = (context: ScreenContext, index: number) =>
     box(renderCommands(commandList(context), PANEL_INNER), { title: numbered(index, 'COMMANDS') });
 
-/** The six archive facts as three rows of two columns, so the panel can span the screen under MISSION. */
-function archivePanel(index: number): string[] {
-    const facts = archivePanelLines();
-    const rows = Array.from({ length: facts.length / 2 }, (_, i) => `${padEnd(facts[i], 38)}${facts[i + facts.length / 2]}`);
-    return box(rows, { title: numbered(index, 'ARCHIVE') });
-}
-
-function archivePanelLines(): string[] {
-    const documented = TIMELINE_EVENTS.filter(e => e.kind === 'documented').length;
-    const imagined = TIMELINE_EVENTS.length - documented;
-    const cells = (n: number) => Math.round((n / TIMELINE_EVENTS.length) * 14);
-    return [
-        `${tone.gold('●')} documented ${gradientMeter(cells(documented), 14, GOLD_GRADIENT)} ${tone.gold(String(documented))}`,
-        `${tone.cyan('◌')} imagined   ${gradientMeter(cells(imagined), 14, CYAN_GRADIENT)} ${tone.cyan(String(imagined).padStart(2))}`,
-        `${bold(tone.gold('▲'))} ${tone.dim('you are here · Paris 2026')}`,
-        `${tone.faint('⌁')} ${tone.dim(`${erasOnShow().length} eras · 40 years · 2006 ↔ 2046`)}`,
-        `${tone.green('✎')} ${tone.dim('one journal: curl + 3D museum')}`,
-        `${tone.gold('✦')} ${tone.dim('time drive: any year 2006–2046')}`,
-    ];
-}
-
 // Home title bands: gold (214) on black, then violet (54) under the hero.
 const TITLE_BAND = { background: 214, foreground: 16 };
 const HERO_CAPTION = { background: 54, foreground: 230 };
@@ -145,8 +124,8 @@ export function homeScreen(context: ScreenContext): string[] {
             'A living museum of human achievement: twenty years back, twenty forward.',
             'Collect its stories into one journal, shared by curl and the 3D museum.',
         ], { title: numbered(1, 'MISSION') }),
-        ...archivePanel(2),
-        ...commandsPanel(context, 3),
+        // Commands follow the purpose directly, so no other panel reads as part of it.
+        ...commandsPanel(context, 2),
         ...navBar('home'),
     ];
 }

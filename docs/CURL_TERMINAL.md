@@ -224,7 +224,7 @@ instead of the status bar), a layout inspired by terminal dashboards such as
 - **status bar** (first line): `◆ CHRONICLE ARCHIVE › TIMELINE … ◷ 01:50 Paris  36 ◆  6 ★`,
   i.e. where you are, the Paris clock, the exhibit count and, when the screen
   already read the journal, the total number of collections;
-- **numbered panels** (`¹MISSION`, `²ARCHIVE`, `³COMMANDS`, …): rounded frames with
+- **numbered panels** (`¹MISSION`, `²COMMANDS`, …): rounded frames with
   the section title in the top border, sometimes two half-width panels side by side;
 - **route bar** (last line): all six routes, with the current one lit. It uses
   concrete paths (`/exhibit/higgs`, `/capsule/2046`), never `<placeholders>`, so it
@@ -243,7 +243,7 @@ what the crew has recovered.
 
 | Command | Screen | File |
 |---|---|---|
-| `curl SITE` or `/help` | Home: gold title band, a pixel-art hero (a time portal over the Paris skyline at dusk) with its violet caption band, block-letter logo, `¹MISSION` (the purpose in exactly three lines, as the brief asks), `²ARCHIVE` stats in two columns, `³COMMANDS` table. Does not read the journal, so the elimination route never waits on Redis | `src/terminal/screens.ts` |
+| `curl SITE` or `/help` | Home: gold title band, a pixel-art hero (a time portal over the Paris skyline at dusk) with its violet caption band, block-letter logo, `¹MISSION` (the purpose in exactly three lines, as the brief asks), then straight into the `²COMMANDS` table, with no other panel between them so nothing else reads as part of the purpose. Does not read the journal, so the elimination route never waits on Redis | `src/terminal/screens.ts` |
 | `curl SITE/timeline` | `¹THE LIVING TIMELINE`: axis 2006 → 2046 with a braille sparkline of journal counts above it and "N / 36 achievements recovered by the crew"; then one room per era (Early Digital Age, The Connected Present, Future Projection) with rarity pips (◆ filled, ◇ empty) and a ★ column; the 2026 "you are here" row closes the Connected Present | `src/terminal/screens.ts` |
 | `curl SITE/exhibit/higgs` or `/exhibit/2012` | One exhibit: ASCII art for its category, era, big year, rarity with its note, gallery, text, source, crew stars (★ collected, ☆ empty), prev/next (the timeline at either end) | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` |
 | `curl SITE/journal` | The crew's shared journal: `¹PROGRESS` and `²BY WING` panels, `³COLLECTED` table with gradient bars, `⁴STILL IN THE ARCHIVE` | `src/terminal/journalScreen.ts` |
