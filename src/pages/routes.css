@@ -6,9 +6,6 @@
 .route-hero h1 { margin: 6px 0 10px; font: 700 clamp(26px, 4vw, 42px)/1.1 'Orbitron', sans-serif; }
 .route-hero p { margin: 0 0 6px; color: #cfc5ea; font: 15px/1.55 'DM Sans', sans-serif; }
 .route-hero a, .route-page .log-body a { color: inherit; }
-.curl-tip { display: flex; gap: 10px; align-items: center; width: fit-content; max-width: 100%; margin: 14px 0 0 !important; padding: 9px 14px; border: 1px solid #62e3ff44; border-radius: 10px; background: #020107cc; overflow-x: auto; }
-.curl-tip span { color: #7dffb0; font: 13px 'DM Mono', monospace; }
-.curl-tip code { color: #d8fbff; font: 13px 'DM Mono', monospace; white-space: nowrap; }
 .route-empty { color: #a99bd0; font: 14px 'DM Sans', sans-serif; }
 .timeline-era h2 { margin: 0 0 12px; font: 600 15px 'Orbitron', sans-serif; letter-spacing: .08em; }
 .timeline-era.era-digital h2 { color: #9dffc4; font-family: 'VT323', monospace; font-size: 22px; }
@@ -17,6 +14,8 @@
 .timeline-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .timeline-list li { display: grid; grid-template-columns: 78px 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid #b98cff22; border-radius: 10px; background: #0b082099; }
 .timeline-list li.is-found { border-color: #ffb34755; }
+.timeline-list li.is-milestone { border-color: #e18dcc88; box-shadow: inset 2px 0 #e18dcc; }
+.timeline-list li.is-milestone .timeline-year { color: #eaa0d3; }
 .timeline-list li.is-locked { opacity: .6; }
 .timeline-year { color: #ffb347; font: 700 15px 'Orbitron', sans-serif; }
 .timeline-list li.era-digital .timeline-year { color: #9dffc4; font: 20px 'VT323', monospace; }

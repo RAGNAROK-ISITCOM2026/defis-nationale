@@ -3,7 +3,7 @@ import { TIMELINE_EVENTS, yearText } from '../game/data/timelineEvents';
 import { AchievementCard } from '../game/achievements/AchievementCard';
 import { eraOf } from '../game/achievements/eras';
 import { useProgress } from '../game/state/progress';
-import { CurlTip, RouteShell } from './RouteShell';
+import { RouteShell } from './RouteShell';
 
 const wingOf = (index: number) => (index < 8 ? 'the Digital Dawn gallery (first room)' : index < 16 ? 'the Intelligence Age gallery (second room)' : 'the Futures wing (last room)');
 
@@ -35,7 +35,6 @@ export function ExhibitPage() {
                     <span className="profile-label">SEALED RECORD · {eraOf(event).name.toUpperCase()}</span>
                     <h1>{yearText(event)} · ???</h1>
                     <p>This {event.category.toLowerCase()} achievement has not been discovered yet. You will find it in {wingOf(index)}.</p>
-                    <CurlTip command={`curl <url>/exhibit/${event.id}`} />
                 </> : <>
                     <span className="profile-label">NOT IN THE ARCHIVE</span>
                     <h1>No exhibit called “{id}”</h1>

@@ -4,7 +4,7 @@ import { TIMELINE_EVENTS, yearText } from '../game/data/timelineEvents';
 import { capsuleQuestion } from '../game/achievements/challenges';
 import { eraOf } from '../game/achievements/eras';
 import { useProgress } from '../game/state/progress';
-import { CurlTip, RouteShell } from './RouteShell';
+import { RouteShell } from './RouteShell';
 
 /** /capsule/:year — tune the capsule to a year: what happened there, and a quick challenge. */
 export function CapsulePage() {
@@ -31,7 +31,6 @@ export function CapsulePage() {
                 <div className="capsule-actions">
                     <button className="primary-button" disabled={destination === year} onClick={() => setDestination(year)}><span>{destination === year ? `Destination set to ${year}` : `Set destination to ${year}`}</span><b aria-hidden="true">↗</b></button>
                 </div>
-                <CurlTip command={`curl <url>/capsule/${year}`} />
             </section>
             <div className="profile-columns">
                 <section className="profile-card">

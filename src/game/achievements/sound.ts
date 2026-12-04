@@ -6,9 +6,15 @@ import type { EraId } from './eras';
  */
 const KEY = 'chronicle-sound';
 let ctx: AudioContext | null = null;
+let ambienceOscillators: OscillatorNode[] = [];
+let ambienceGain: GainNode | null = null;
+let footstepNoise: AudioBuffer | null = null;
 
 export const isSoundOn = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
-export const setSoundOn = (on: boolean) => { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* ignore */ } };
+export const setSoundOn = (on: boolean) => {
+    try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* ignore */ }
+    if (!on) stopMuseumAmbience();
+};
 
 function audio() {
     if (!ctx) {
@@ -48,4 +54,52 @@ export function playUnlock(era: EraId) {
     const filter = ac.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = era === 'digital' ? 3200 : 6000;
     master.connect(filter).connect(ac.destination);
     VOICES[era](ac, master, ac.currentTime + 0.02);
+}
+
+/** A barely-there tonal room bed, started after the visitor first interacts. */
+export function startMuseumAmbience() {
+    if (!isSoundOn()) return;
+    const ac = audio(); if (!ac || ambienceOscillators.length) return;
+    const filter = ac.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 180;
+    ambienceGain = ac.createGain(); ambienceGain.gain.setValueAtTime(0.0001, ac.currentTime); ambienceGain.gain.linearRampToValueAtTime(0.018, ac.currentTime + 1.8);
+    filter.connect(ambienceGain).connect(ac.destination);
+    ambienceOscillators = [55, 82.41, 110.02].map((frequency, i) => {
+        const oscillator = ac.createOscillator(); oscillator.type = i === 2 ? 'sine' : 'triangle'; oscillator.frequency.value = frequency;
+        const voice = ac.createGain(); voice.gain.value = i === 0 ? 0.5 : 0.19;
+        oscillator.connect(voice).connect(filter); oscillator.start(); return oscillator;
+    });
+}
+
+export function stopMuseumAmbience() {
+    if (!ambienceGain || !ctx) return;
+    const at = ctx.currentTime; ambienceGain.gain.cancelScheduledValues(at); ambienceGain.gain.setTargetAtTime(0.0001, at, 0.07);
+    const oscillators = ambienceOscillators; ambienceOscillators = [];
+    window.setTimeout(() => oscillators.forEach(oscillator => { try { oscillator.stop(); oscillator.disconnect(); } catch { /* already stopped */ } }), 280);
+    ambienceGain = null;
+}
+
+/** Soft filtered noise and a low tap, spaced to follow the visitor's walking pace. */
+export function playFootstep(running = false) {
+    if (!isSoundOn()) return;
+    const ac = audio(); if (!ac) return;
+    if (!footstepNoise) {
+        footstepNoise = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.3), ac.sampleRate);
+        const data = footstepNoise.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length * 0.18);
+    }
+    const at = ac.currentTime;
+    const source = ac.createBufferSource(); source.buffer = footstepNoise;
+    const filter = ac.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = running ? 760 : 590;
+    const gain = ac.createGain(); gain.gain.setValueAtTime(0.0001, at); gain.gain.linearRampToValueAtTime(running ? 0.045 : 0.032, at + 0.008); gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.105);
+    source.connect(filter).connect(gain).connect(ac.destination); source.start(at); source.stop(at + 0.12);
+    tone(ac, gain, 'sine', running ? 105 : 82, at, 0.07, running ? 0.025 : 0.018);
+}
+
+/** A quiet era-coloured locator ping when the visitor enters an exhibit's range. */
+export function playApproach(era: EraId) {
+    if (!isSoundOn()) return;
+    const ac = audio(); if (!ac) return;
+    const master = ac.createGain(); master.gain.value = 0.055; master.connect(ac.destination);
+    const root = era === 'ancient' ? 220 : era === 'digital' ? 660 : era === 'modern' ? 880 : 1174;
+    tone(ac, master, 'sine', root, ac.currentTime + 0.01, 0.19, 0.22);
+    tone(ac, master, 'sine', root * 1.5, ac.currentTime + 0.12, 0.28, 0.16);
 }

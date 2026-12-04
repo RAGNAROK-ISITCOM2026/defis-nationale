@@ -16,8 +16,9 @@ import { buildNpcs, type Npc } from '../achievements/npcs';
 import { rollChallenge, type Challenge, type HuntChallenge } from '../achievements/challenges';
 import { ChallengeCard } from '../achievements/ChallengeCard';
 import { Finale } from '../achievements/Finale';
-import { eraOf, type EraId } from '../achievements/eras';
-import { isSoundOn, setSoundOn } from '../achievements/sound';
+import { eraOf, rarityOf, type EraId } from '../achievements/eras';
+import { isSoundOn, playApproach, playFootstep, setSoundOn, startMuseumAmbience, stopMuseumAmbience } from '../achievements/sound';
+import { isMilestone } from '../achievements/milestones';
 
 type Props = { paused?: boolean };
 type Exhibit = TimelineEvent & { position: THREE.Vector3 };
@@ -78,12 +79,12 @@ function buildGallery(scene: THREE.Scene, anisotropy: number) {
     const ceilingMat = new THREE.MeshStandardMaterial({ ...acousticCeiling([12, 20], anisotropy), roughness: 0.95 });
     const steel = new THREE.MeshStandardMaterial({ ...brushedMetal([1, 1], anisotropy), color: 0x6d687e, metalness: 0.9, roughness: 0.45 });
     const darkSteel = new THREE.MeshStandardMaterial({ ...brushedMetal([2, 1], anisotropy), color: 0x2e2a3c, metalness: 0.9, roughness: 0.4 });
-    const neonOrange = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff9a4a).multiplyScalar(2.2) });
-    const neonCyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x62e3ff).multiplyScalar(2) });
-    const neonViolet = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xb98cff).multiplyScalar(1.6) });
-    const floorOrange = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff9a4a).multiplyScalar(0.9) });
-    const floorCyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x62e3ff).multiplyScalar(0.7) });
-    const ceilingGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2b0).multiplyScalar(1.1) });
+    const neonOrange = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff9a4a).multiplyScalar(1.15) });
+    const neonCyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x62e3ff).multiplyScalar(1.15) });
+    const neonViolet = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xb98cff).multiplyScalar(1.1) });
+    const floorOrange = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff9a4a).multiplyScalar(0.55) });
+    const floorCyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x62e3ff).multiplyScalar(0.42) });
+    const ceilingGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2b0).multiplyScalar(0.75) });
     const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false });
     const floaters: Floater[] = [];
 
@@ -122,7 +123,7 @@ function buildGallery(scene: THREE.Scene, anisotropy: number) {
     for (let z = 10; z >= -29; z -= 2.75) box(0, 4.55, z, 25, 0.35, 0.18, darkSteel);
     for (const x of [-6, 6]) box(x, 4.55, -9, 0.18, 0.35, 43, darkSteel);
     for (let z = 8; z >= -27; z -= 5.5) {
-        const light = new THREE.PointLight(0xffd9a8, 9, 13, 2); light.position.set(0, 4.0, z); scene.add(light);
+        const light = new THREE.PointLight(0xffd9a8, 4.2, 13, 2); light.position.set(0, 4.0, z); scene.add(light);
         box(0, 4.6, z, 2.6, 0.05, 0.5, ceilingGlow);
     }
 
@@ -139,7 +140,7 @@ function buildGallery(scene: THREE.Scene, anisotropy: number) {
     const rings = [new THREE.Mesh(new THREE.TorusGeometry(2, 0.07, 16, 96), neonCyan), new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.045, 16, 96), neonOrange), new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.03, 16, 96), neonViolet)];
     rings.forEach(r => portal.add(r));
     portal.add(new THREE.Mesh(new THREE.CircleGeometry(1.35, 48), new THREE.MeshBasicMaterial({ color: 0x3a1f7a, transparent: true, opacity: 0.55 })));
-    const portalLight = new THREE.PointLight(0x62e3ff, 12, 9, 2); portalLight.position.set(0, 2.15, -27.5); scene.add(portalLight);
+    const portalLight = new THREE.PointLight(0x62e3ff, 4.5, 9, 2); portalLight.position.set(0, 2.15, -27.5); scene.add(portalLight);
     floaters.push({ mesh: rings[0], baseY: 0, spin: 0.25, phase: 0 }, { mesh: rings[1], baseY: 0, spin: -0.4, phase: 0 }, { mesh: rings[2], baseY: 0, spin: 0.7, phase: 0 });
     const portalCore = portal.children[3] as THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
 
@@ -147,7 +148,7 @@ function buildGallery(scene: THREE.Scene, anisotropy: number) {
     const dustPos = new Float32Array(dustCount * 3);
     for (let i = 0; i < dustCount; i++) { dustPos[i * 3] = (Math.random() - 0.5) * 24; dustPos[i * 3 + 1] = Math.random() * 4.4; dustPos[i * 3 + 2] = -30 + Math.random() * 42; }
     const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-    const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xffd9a8, size: 0.03, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xffd9a8, size: 0.025, transparent: true, opacity: 0.24, depthWrite: false, blending: THREE.AdditiveBlending }));
     scene.add(dust);
 
     return { box, floaters, dust, steel, holos, portalCore, portalLight };
@@ -177,7 +178,11 @@ export function MuseumExperience({ paused = false }: Props) {
     const pausedRef = useRef(paused); pausedRef.current = paused;
     const overlayOpen = Boolean(selected || challenge || finale);
 
-    useEffect(() => () => window.clearTimeout(revealTimer.current), []);
+    useEffect(() => () => { window.clearTimeout(revealTimer.current); stopMuseumAmbience(); }, []);
+
+    useEffect(() => {
+        if (paused || !soundOn) stopMuseumAmbience(); else startMuseumAmbience();
+    }, [paused, soundOn]);
 
     // A running hunt ticks once a second and fails when time is up.
     useEffect(() => {
@@ -219,7 +224,7 @@ export function MuseumExperience({ paused = false }: Props) {
         if (next) setChallenge(next);
     }, [selected, startedAt, challenges]);
 
-    const toggleSound = () => setSoundState(on => { setSoundOn(!on); return !on; });
+    const toggleSound = () => setSoundState(on => { setSoundOn(!on); if (!on) startMuseumAmbience(); return !on; });
 
     const interact = useCallback(() => {
         if (selected) { closeCard(); return; }
@@ -232,7 +237,7 @@ export function MuseumExperience({ paused = false }: Props) {
         let renderer: THREE.WebGLRenderer;
         try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' }); }
         catch { setWebglError(true); return; }
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.setSize(host.clientWidth, host.clientHeight); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; host.appendChild(renderer.domElement);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.setSize(host.clientWidth, host.clientHeight); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.78; host.appendChild(renderer.domElement);
         const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         const scene = new THREE.Scene(); scene.background = new THREE.Color(0x07061a); scene.fog = new THREE.FogExp2(0x0b0820, 0.028);
         const pmrem = new THREE.PMREMGenerator(renderer);
@@ -246,7 +251,7 @@ export function MuseumExperience({ paused = false }: Props) {
         composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
         composer.setSize(host.clientWidth, host.clientHeight);
         composer.addPass(new RenderPass(scene, camera));
-        const bloom = new UnrealBloomPass(new THREE.Vector2(host.clientWidth, host.clientHeight), 0.6, 0.45, 0.9);
+        const bloom = new UnrealBloomPass(new THREE.Vector2(host.clientWidth, host.clientHeight), 0.2, 0.32, 0.92);
         composer.addPass(bloom);
         composer.addPass(new OutputPass());
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -287,7 +292,7 @@ export function MuseumExperience({ paused = false }: Props) {
             ...[-13.5, -5.2].flatMap(z => [{ x: -8.8, z, w: 7.6, d: 0.5 }, { x: 8.8, z, w: 7.6, d: 0.5 }]),
             ...ISLANDS.map(i => ({ x: i.x, z: i.z, w: 1.5, d: 1.5 })),
         ];
-        let frame = 0, lastMap = 0, last = 0, alive = true;
+        let frame = 0, lastMap = 0, last = 0, lastStep = 0, lastPing = '', alive = true;
         const animate = (now: number) => {
             if (!alive) return;
             const dt = last ? Math.min(0.045, (now - last) / 1000) : 0; last = now;
@@ -305,6 +310,7 @@ export function MuseumExperience({ paused = false }: Props) {
             if (canMove(camera.position.x + dx, camera.position.z)) camera.position.x += dx;
             if (canMove(camera.position.x, camera.position.z + dz)) camera.position.z += dz;
             const walking = forward !== 0 || strafe !== 0;
+            if (walking && now - lastStep > (held.has('Shift') ? 290 : 430)) { playFootstep(held.has('Shift')); lastStep = now; }
             if (walking && !reducedMotion) bobTime += dt * (held.has('Shift') ? 13 : 9);
             const bob = walking && !reducedMotion ? Math.sin(bobTime) * 0.045 : 0;
             camera.position.y += (1.68 + bob - camera.position.y) * Math.min(1, dt * 12);
@@ -329,13 +335,16 @@ export function MuseumExperience({ paused = false }: Props) {
                 for (const f of floaters) if (!f.baseY) f.mesh.rotation.z += f.spin * dt * 3;
                 portalCore.material.color.setHSL(0.72 + Math.sin(t * 0.7) * 0.08, 0.8, 0.35 + Math.sin(t * 2.1) * 0.08);
                 portalCore.material.opacity = 0.75 + Math.sin(t * 3) * 0.15;
-                portalLight.intensity = 18 + Math.sin(t * 2.4) * 6;
+                portalLight.intensity = 6 + Math.sin(t * 2.4) * 1.2;
             }
             const speaker = crowd.npcs.map(n => ({ n, d: Math.hypot(camera.position.x - n.position.x, camera.position.z - n.position.z) })).sort((a, b) => a.d - b.d)[0];
             const talking = speaker && speaker.d < 2.2 ? speaker.n : null;
             setTalker(cur => (cur?.npc === talking ? cur : talking ? { npc: talking, line: talking.lines[Math.floor(t / 6) % talking.lines.length] } : null));
             const closest = exhibits.map(e => ({ e, d: Math.hypot(camera.position.x - e.position.x, camera.position.z - e.position.z) })).sort((a, b) => a.d - b.d)[0];
-            setNearby(closest && closest.d < 3.6 ? closest.e.id : null);
+            const nearId = closest && closest.d < 3.6 ? closest.e.id : null;
+            if (nearId && nearId !== lastPing) playApproach(eraOf(closest!.e).id);
+            lastPing = nearId ?? '';
+            setNearby(nearId);
             if (!pausedRef.current) composer.render();
             if (now - lastMap > 120) { lastMap = now; setPosition({ x: camera.position.x, z: camera.position.z, heading: camera.rotation.y }); }
             frame = requestAnimationFrame(animate);
@@ -368,6 +377,7 @@ export function MuseumExperience({ paused = false }: Props) {
         const down = (event: KeyboardEvent) => {
             if (pausedRef.current) return;
             if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) event.preventDefault();
+            if (soundOn) startMuseumAmbience();
             keys.current.add(event.key);
             if ((event.key === 'Enter' || event.key.toLowerCase() === 'f') && nearby && !overlayOpen && !revealing) {
                 const exhibit = exhibitsRef.current.find(item => item.id === nearby);
@@ -379,9 +389,9 @@ export function MuseumExperience({ paused = false }: Props) {
         const blur = () => keys.current.clear();
         window.addEventListener('keydown', down, { passive: false }); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
         return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); };
-    }, [nearby, selected, overlayOpen, revealing, openExhibit, closeCard]);
+    }, [nearby, selected, overlayOpen, revealing, openExhibit, closeCard, soundOn]);
 
-    const hold = (key: string, pressed: boolean) => { if (pressed) keys.current.add(key); else keys.current.delete(key); };
+    const hold = (key: string, pressed: boolean) => { if (pressed) { keys.current.add(key); if (soundOn) startMuseumAmbience(); } else keys.current.delete(key); };
     const nearestExhibit = nearby ? TIMELINE_EVENTS.find(item => item.id === nearby) : null;
     const toMap = (x: number, z: number) => ({ left: `${Math.max(4, Math.min(96, ((x + 12.6) / 25.2) * 100))}%`, top: `${Math.max(3, Math.min(97, ((12.4 - z) / 42.9) * 100))}%` });
     const found = Object.keys(discovered).length;
@@ -398,15 +408,15 @@ export function MuseumExperience({ paused = false }: Props) {
             </Link>
         </div>
         <aside className="museum-map" aria-label="Museum map">
-            <div className="map-title"><span>GALLERY MAP</span><b>N ↑</b></div>
+            <div className="map-title"><span>GALLERY MAP</span><span className="map-count">{String(found).padStart(2, '0')} / {TIMELINE_EVENTS.length} FOUND</span><b>N ↑</b></div>
             <div className="map-floor">
                 <div className="map-room map-past"><span>THE DIGITAL DAWN</span><small>2006 — 2014</small></div>
                 <div className="map-room map-center"><span>THE INTELLIGENCE AGE</span><small>2016 — 2024</small></div>
                 <div className="map-room map-future"><span>FUTURES WING</span><small>2026 — 2046</small></div>
                 <i className="map-player" style={{ ...toMap(position.x, position.z), transform: `translate(-50%, -50%) rotate(${Math.PI + position.heading}rad)` }}><b>▲</b></i>
-                {TIMELINE_EVENTS.map((event, index) => <i key={event.id} className={`map-exhibit${discovered[event.id] ? ' is-found' : ''}`} style={toMap(ANCHORS[index][0], ANCHORS[index][1])} />)}
+                {TIMELINE_EVENTS.map((event, index) => <i key={event.id} className={`map-exhibit is-${rarityOf(event)}${isMilestone(event.id) ? ' is-milestone' : ''}${discovered[event.id] ? ' is-found' : ''}`} style={toMap(ANCHORS[index][0], ANCHORS[index][1])} title={`${String(index + 1).padStart(2, '0')} · ${yearText(event)} · ${event.title}`} aria-label={`Map marker ${index + 1}, ${event.title}`}>{String(index + 1).padStart(2, '0')}</i>)}
             </div>
-            <div className="map-legend"><i /> YOU <i className="legend-exhibit" /> EXHIBIT <i className="legend-found" /> FOUND</div>
+            <div className="map-legend"><i /> YOU <i className="legend-exhibit" /> EXHIBIT <i className="legend-found" /> FOUND <i className="legend-milestone" /> KEY YEAR</div>
         </aside>
         <div className="museum-hint"><span>↑ ↓</span> WALK <span>← →</span> TURN <span>DRAG</span> LOOK <span>F</span> INSPECT <b>{nearestExhibit ? `· ${yearText(nearestExhibit)} / ${nearestExhibit.title}` : '· EXPLORE THE GALLERIES'}</b></div>
         <div className="museum-pad" aria-label="Touch movement controls">{[['ArrowUp', '↑'], ['ArrowLeft', '←'], ['ArrowDown', '↓'], ['ArrowRight', '→']].map(([key, glyph]) => <button key={key} aria-label={key} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); hold(key, true); }} onPointerUp={() => hold(key, false)} onPointerCancel={() => hold(key, false)}>{glyph}</button>)}</div>

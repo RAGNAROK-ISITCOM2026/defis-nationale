@@ -26,7 +26,3 @@ export function RouteShell({ route, title, children }: { route: string; title: s
     );
 }
 
-/** A tip showing how to reach this page with curl. */
-export function CurlTip({ command }: { command: string }) {
-    return <p className="curl-tip"><span>$</span> <code>{command.replace('<url>', window.location.origin)}</code></p>;
-}

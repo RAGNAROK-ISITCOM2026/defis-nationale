@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { yearText, type TimelineEvent } from '../data/timelineEvents';
 import { eraOf, eraRange, RARITY, rarityOf, type EraId } from './eras';
 import { playUnlock } from './sound';
+import { isMilestone, milestoneLabel } from './milestones';
 import './achievements.css';
 
 type Props = {
@@ -39,12 +40,12 @@ export function AchievementCard({ event, mode, pointsGained = 0, inJournal, onJo
 
     return (
         <div className={`ach-stage era-${era.id}${unlocking ? ' is-unlocking' : ''}`}>
-            <article className={`ach-card era-${era.id} rarity-${rarity}${unlocking ? ' is-unlocking' : ''}`} role="dialog" aria-modal="true" aria-labelledby="ach-title">
+            <article className={`ach-card era-${era.id} rarity-${rarity}${unlocking ? ' is-unlocking' : ''}${isMilestone(event.id) ? ' is-milestone' : ''}`} role="dialog" aria-modal="true" aria-labelledby="ach-title">
                 <EraEffects era={era.id} />
                 <div className="ach-body">
                     <button className="ach-close" onClick={onClose} aria-label="Close achievement">×</button>
                     {unlocking && <p className="ach-headline"><span>{UNLOCK_HEADLINE[era.id]}</span>{pointsGained > 0 && <b>+{pointsGained}</b>}</p>}
-                    <p className="ach-era">{era.name} <i>·</i> {eraRange(era)} <i>·</i> {era.material}</p>
+                    <p className="ach-era">{era.name} <i>·</i> {eraRange(era)} <i>·</i> {era.material}{milestoneLabel(event.id) && <strong className="ach-milestone">{milestoneLabel(event.id)} LANDMARK</strong>}</p>
                     <div className="ach-heading">
                         <span className="ach-date">{yearText(event)}</span>
                         <h2 id="ach-title" className="ach-title">{event.title}</h2>

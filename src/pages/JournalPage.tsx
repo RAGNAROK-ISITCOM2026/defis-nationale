@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { TIMELINE_EVENTS, yearText } from '../game/data/timelineEvents';
 import { useProgress } from '../game/state/progress';
-import { CurlTip, RouteShell } from './RouteShell';
+import { RouteShell } from './RouteShell';
 
 type Entry = { id: string; by: string; at: number };
 
@@ -25,7 +25,6 @@ export function JournalPage() {
                 <span className="profile-label">FIELD JOURNAL</span>
                 <h1>{journal.length} record{journal.length === 1 ? '' : 's'} kept</h1>
                 <p>Add records from an achievement card (+25 points each). Friends can add to the shared journal from anywhere:</p>
-                <CurlTip command={'curl -d "id=higgs" <url>/journal'} />
             </section>
             <div className="profile-columns">
                 <section className="profile-card">

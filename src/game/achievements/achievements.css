@@ -39,6 +39,10 @@
 .ach-journal:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
 .ach-journal:disabled { background: transparent; color: var(--accent); cursor: default; }
 .ach-help { display: block; margin-top: 14px; color: var(--muted); font: 8px 'DM Mono', monospace; letter-spacing: .16em; opacity: .7; }
+.ach-milestone { display: inline-block; margin-left: 9px; padding: 3px 6px; border: 1px solid #e18dcc88; border-radius: 4px; color: #f1b8df; font: 8px 'DM Mono', monospace; letter-spacing: .1em; }
+.ach-card.is-milestone { border-color: #e18dccaa; box-shadow: 0 0 0 1px #e18dcc22, 0 20px 60px #000a; }
+.ach-card.is-milestone .ach-date { color: #e18dcc; -webkit-text-fill-color: #e18dcc; background: none; text-shadow: none; }
+.ach-card.is-milestone .ach-title { text-shadow: 0 0 12px #e18dcc22; }
 
 /* Legendary achievements carry a slow pulse in their era's accent colour. */
 .rarity-legendary .ach-pips i.on { animation: ach-pip 2.4s ease-in-out infinite; }

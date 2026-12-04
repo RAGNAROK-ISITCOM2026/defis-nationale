@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { TimelineEvent } from '../data/timelineEvents';
-import { eraOf, type Era, type EraId } from './eras';
+import { eraOf, rarityOf, type Era, type EraId } from './eras';
+import { isMilestone } from './milestones';
 import { paint, PLACARD_FONTS, PLACARD_H, PLACARD_W } from './placards';
 
 /**
@@ -255,6 +256,24 @@ export function buildAchievementDisplay(event: TimelineEvent, placement: [number
     group.position.set(ax, 2.25, az);
     group.rotation.y = rot;
     const { material, textures } = placardMaterial(event, era, kit);
+    const rarity = rarityOf(event);
+    const milestone = isMilestone(event.id);
+    if (rarity === 'epic' || rarity === 'legendary') {
+        // Keep the rarity accent visible without washing out the surrounding gallery.
+        const major = rarity === 'legendary';
+        const auraMat = new THREE.MeshBasicMaterial({ color: era.palette.glow, transparent: true, opacity: major ? 0.07 : 0.035, side: THREE.DoubleSide, depthWrite: false });
+        const aura = new THREE.Mesh(new THREE.PlaneGeometry(major ? 3.05 : 2.82, major ? 1.95 : 1.78), auraMat);
+        aura.position.set(0, 0, -0.46); group.add(aura);
+        if (major) {
+            const crownMat = new THREE.MeshBasicMaterial({ color: era.palette.accent, transparent: true, opacity: 0.9 });
+            const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), crownMat);
+            crown.position.set(0, 1.02, 0.06); group.add(crown);
+        }
+    }
+    if (milestone) {
+        const points = [new THREE.Vector3(-1.43, -0.92, 0.04), new THREE.Vector3(1.43, -0.92, 0.04), new THREE.Vector3(1.43, 0.92, 0.04), new THREE.Vector3(-1.43, 0.92, 0.04)];
+        group.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0xe18dcc, transparent: true, opacity: 0.9 })));
+    }
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.625), material);
     group.add(panel);
     const { animate } = BUILDERS[era.id](group, panel, kit, era);
