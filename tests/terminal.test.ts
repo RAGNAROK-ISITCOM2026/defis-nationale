@@ -54,9 +54,9 @@ test('a curl POST changes state that the web API then reads, and back', async ()
     const api = await routeJournalApi(new Request(`${SITE}/api/journal`), store);
     assert.deepEqual(await api.json(), { counts: { higgs: 1 } });
 
-    await routeJournalApi(new Request(`${SITE}/api/journal`, { method: 'POST', body: JSON.stringify({ id: 'webb' }) }), store);
+    await routeJournalApi(new Request(`${SITE}/api/journal`, { method: 'POST', body: JSON.stringify({ id: 'mrna' }) }), store);
     const journal = stripAnsi(await (await get('/journal', store)).text());
-    assert.match(journal, /2 \/ 14 stories found/);
+    assert.match(journal, new RegExp(`2 / ${TIMELINE_EVENTS.length} stories found`));
 });
 
 test('exhibits can be collected by year as well as by id', async () => {
@@ -93,4 +93,42 @@ test('the capsule animation ends well under the 10 second limit', () => {
 test('on Vercel without storage credentials the journal refuses instead of faking state', async () => {
     const store = storeFromEnv({ VERCEL: '1' });
     await assert.rejects(store.readCounts(), JournalUnavailableError);
+});
+
+const CONTEXT = { host: 'x', origin: 'https://x', now: new Date(), isPlain: false };
+const tunnelRows = (year: number) => capsuleFrames(CONTEXT, year).map(frame => stripAnsi(frame.line)).filter(line => line.includes('║'));
+
+test('the capsule tunnel shows each year once, even on a short jump', () => {
+    for (const target of [2046, 2006, 2030]) {
+        const years = tunnelRows(target).map(line => /║ (\d{4}) ║/.exec(line)?.[1]).filter(Boolean);
+        assert.equal(new Set(years).size, years.length, `repeated year jumping to ${target}: ${years}`);
+        assert.match(tunnelRows(target).at(-1) ?? '', new RegExp(`║ ${target} ║`), `last tunnel row jumping to ${target}`);
+    }
+});
+
+test('the capsule star field has no fixed first column', () => {
+    assert.ok(new Set(tunnelRows(2046).map(line => line[0])).size > 1);
+});
+
+test('exhibit stars keep their meaning without colour', async () => {
+    const store = createMemoryStore();
+    assert.match(await (await get('/exhibit/higgs?plain', store)).text(), /JOURNAL ☆{8} collected by 0/);
+    await post('/journal', 'id=higgs', store);
+    assert.match(await (await get('/exhibit/higgs?plain', store)).text(), /JOURNAL ★☆{7} collected by 1/);
+});
+
+test('every screen opens with the status bar and ends with the route bar', async () => {
+    for (const path of SCREENS.filter(path => !path.startsWith('/capsule'))) {
+        const lines = stripAnsi(await (await get(path)).text()).split('\n').filter(line => line.trim());
+        assert.match(lines[0], /◆ CHRONICLE ARCHIVE/, path);
+        assert.match(lines.at(-1) ?? '', /\/timeline .*\/journal .*\/capsule\/2046 +\?plain$/, path);
+    }
+});
+
+test('the home hero is pixel art in colour and left out with ?plain', async () => {
+    const coloured = (await (await get('/')).text()).split('\n');
+    const heroRows = coloured.filter(line => stripAnsi(line) === '▀'.repeat(SCREEN_WIDTH));
+    assert.equal(heroRows.length, 15);
+    assert.ok(heroRows.every(line => line.endsWith('\x1b[0m')), 'each hero row resets its colours');
+    assert.doesNotMatch(await (await get('/?plain')).text(), /▀{10}/);
 });

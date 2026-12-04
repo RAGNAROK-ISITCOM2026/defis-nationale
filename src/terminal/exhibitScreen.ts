@@ -1,15 +1,17 @@
 import { TIMELINE_EVENTS, type TimelineEvent } from '../game/data/timelineEvents.ts';
+import type { CrewCounts } from '../journal/journalStore.ts';
 import { CYAN_GRADIENT, GOLD_GRADIENT, SCREEN_WIDTH, bold, box, padEnd, rule, tone, visibleWidth, wrap } from './ansi.ts';
 import { ART_WIDTH, artFor } from './exhibitArt.ts';
 import { bigText } from './bigText.ts';
+import { navBar, statusBar, type ScreenContext } from './screens.ts';
 
-/** Collection count is null when the journal store is unreachable. */
-export interface ExhibitView { event: TimelineEvent; collectedBy: number | null }
+/** Journal counts are null when the journal store is unreachable. */
+export interface ExhibitView { event: TimelineEvent; counts: CrewCounts | null }
 
 function header(event: TimelineEvent): string[] {
     const index = TIMELINE_EVENTS.indexOf(event);
     const isDocumented = event.kind === 'documented';
-    const room = event.year <= 2026 ? 'THE RECENT PAST' : 'FUTURES WING';
+    const room = isDocumented ? 'THE RECENT PAST' : 'FUTURES WING';
     const paintArt = isDocumented ? tone.amber : tone.cyan;
     const side = [
         `${tone.dim('EXHIBIT')} ${tone.faint(`${String(index + 1).padStart(2, '0')} / ${TIMELINE_EVENTS.length}`)}   ${tone.dim('ROOM')} ${tone.faint(room)}`,
@@ -32,16 +34,17 @@ function journalLine(collectedBy: number | null): string {
     if (collectedBy === null) return `  ${tone.faint('JOURNAL')} ${tone.dim('the crew journal is unreachable right now')}`;
     const stars = Math.min(8, collectedBy);
     const who = collectedBy === 1 ? '1 traveller' : `${collectedBy} travellers`;
-    return `  ${tone.faint('JOURNAL')} ${tone.gold('★'.repeat(stars))}${tone.faint('★'.repeat(8 - stars))} ${tone.dim('collected by')} ${who}`;
+    // Empty slots use a different glyph, not just a dimmer colour, so ?plain keeps the meaning.
+    return `  ${tone.faint('JOURNAL')} ${tone.gold('★'.repeat(stars))}${tone.faint('☆'.repeat(8 - stars))} ${tone.dim('collected by')} ${who}`;
 }
 
-/** Previous exhibit on the left, next one flush right. */
+/** Previous exhibit on the left, next one flush right; the timeline at either end. */
 function navigation(event: TimelineEvent): string {
     const index = TIMELINE_EVENTS.indexOf(event);
     const previous = TIMELINE_EVENTS[index - 1];
     const next = TIMELINE_EVENTS[index + 1];
-    const left = previous ? `${tone.faint('◀')} ${tone.dim(`${previous.year} ${previous.id}`)}` : '';
-    const right = next ? `${tone.dim(`${next.id} ${next.year}`)} ${tone.faint('▶')}` : '';
+    const left = `${tone.faint('◀')} ${tone.dim(previous ? `${previous.year} ${previous.id}` : '/timeline')}`;
+    const right = `${tone.dim(next ? `${next.id} ${next.year}` : '/timeline')} ${tone.faint('▶')}`;
     return `  ${padEnd(left, SCREEN_WIDTH - 2 - visibleWidth(right))}${right}`;
 }
 
@@ -50,8 +53,10 @@ function quote(description: string): string[] {
     return lines.map(line => `  ${tone.dim(line)}`);
 }
 
-export function exhibitScreen({ event, collectedBy }: ExhibitView): string[] {
+export function exhibitScreen(context: ScreenContext, { event, counts }: ExhibitView): string[] {
+    const collectedBy = counts ? counts[event.id] ?? 0 : null;
     return [
+        statusBar(context, `EXHIBIT · ${event.year}`, counts),
         '',
         ...box(header(event)),
         '',
@@ -66,6 +71,6 @@ export function exhibitScreen({ event, collectedBy }: ExhibitView): string[] {
         '',
         rule(),
         navigation(event),
-        '',
+        ...navBar('exhibit'),
     ];
 }

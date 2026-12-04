@@ -31,6 +31,8 @@ export async function routeJournalApi(request: Request, store: JournalStore): Pr
         return json(200, { id: event.id, count: await store.collect(event.id) });
     } catch (error) {
         if (!(error instanceof JournalUnavailableError)) throw error;
+        // Logged so a production 503 can be diagnosed; the message never holds the token.
+        console.error(error.message);
         return json(503, { error: 'The crew journal is unreachable right now.' });
     }
 }
