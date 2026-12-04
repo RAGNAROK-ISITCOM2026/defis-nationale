@@ -70,81 +70,20 @@ export function rule(label = '', color: Paint = tone.faint): string {
 export interface BoxOptions {
     color?: Paint;
     title?: string;
-    /** Outer width including the frame; defaults to the full screen. */
-    width?: number;
 }
 
-/** Usable columns inside a full-width box. */
-export const PANEL_INNER = SCREEN_WIDTH - 4;
-export const HALF_WIDTH = SCREEN_WIDTH / 2;
-
-/** Rounded frame exactly `width` wide; content lines are padded to fit. */
-export function box(lines: string[], { color = tone.faint, title = '', width = SCREEN_WIDTH }: BoxOptions = {}): string[] {
-    const inner = width - 4;
+/** Rounded frame exactly SCREEN_WIDTH wide; content lines are padded to fit. */
+export function box(lines: string[], { color = tone.faint, title = '' }: BoxOptions = {}): string[] {
+    const inner = SCREEN_WIDTH - 4;
     const top = title
-        ? `${color('╭─ ')}${title}${color(` ${'─'.repeat(width - 5 - visibleWidth(title))}╮`)}`
-        : color(`╭${'─'.repeat(width - 2)}╮`);
+        ? `${color('╭─ ')}${title}${color(` ${'─'.repeat(SCREEN_WIDTH - 5 - visibleWidth(title))}╮`)}`
+        : color(`╭${'─'.repeat(SCREEN_WIDTH - 2)}╮`);
     const body = lines.map(line => `${color('│')} ${padEnd(line, inner)} ${color('│')}`);
-    return [top, ...body, color(`╰${'─'.repeat(width - 2)}╯`)];
-}
-
-const SUPERSCRIPTS = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
-
-/** Panel title with its section number, e.g. "¹mission". */
-export const numbered = (index: number, label: string, color: Paint = tone.gold): string =>
-    `${tone.faint(SUPERSCRIPTS[index] ?? '')}${bold(color(label))}`;
-
-export interface Panel { lines: string[]; options?: BoxOptions }
-
-/** Two half-width panels side by side; the shorter one is padded so both frames line up. */
-export function sideBySide(left: Panel, right: Panel): string[] {
-    const height = Math.max(left.lines.length, right.lines.length);
-    const fill = (lines: string[]) => [...lines, ...Array<string>(height - lines.length).fill('')];
-    const leftBox = box(fill(left.lines), { ...left.options, width: HALF_WIDTH });
-    const rightBox = box(fill(right.lines), { ...right.options, width: HALF_WIDTH });
-    return leftBox.map((line, i) => line + rightBox[i]);
-}
-
-/** Cuts plain text to `width` columns, marking the cut with an ellipsis. */
-export function truncate(text: string, width: number): string {
-    const chars = [...text];
-    return chars.length <= width ? text : `${chars.slice(0, width - 1).join('').trimEnd()}…`;
-}
-
-/**
- * A full-width line of solid colour with bold text, e.g. the home title band.
- * `text` must be plain (no colour codes) and at most SCREEN_WIDTH columns.
- */
-export function band(text: string, background: number, foreground: number): string {
-    return `${ESC}48;5;${background}m${bold(paint(foreground)(padEnd(text, SCREEN_WIDTH)))}${ESC}49m`;
-}
-
-/**
- * The selected-row band. The text colour is set explicitly with the background,
- * so the row stays readable on light terminal themes too; ?plain keeps only the
- * text, and the caller's ► marker still shows the selection.
- */
-export function highlightRow(text: string): string {
-    return `${ESC}48;5;236m${bold(paint(222)(stripAnsi(text)))}${ESC}49m`;
+    return [top, ...body, color(`╰${'─'.repeat(SCREEN_WIDTH - 2)}╯`)];
 }
 
 /** Horizontal bar of `filled` blocks out of `total`, used by the journal screen. */
 export function meter(filled: number, total: number, fill: Paint, empty: Paint = tone.faint): string {
     const solid = Math.max(0, Math.min(total, filled));
     return fill('█'.repeat(solid)) + empty('░'.repeat(total - solid));
-}
-
-/** Like `meter`, but each filled cell takes the next colour of the gradient. */
-export function gradientMeter(filled: number, total: number, gradient: readonly number[]): string {
-    const solid = Math.max(0, Math.min(total, filled));
-    const cells = Array.from({ length: solid }, (_, i) => paint(gradient[Math.floor((i / total) * gradient.length)])('█'));
-    return cells.join('') + tone.faint('░'.repeat(total - solid));
-}
-
-const SPARK_LEVELS = [' ', '⡀', '⣀', '⣄', '⣤', '⣦', '⣶', '⣷', '⣿'];
-
-/** One braille column whose height shows `value` against `max`; any value above 0 stays visible. */
-export function sparkGlyph(value: number, max: number): string {
-    if (value <= 0 || max <= 0) return SPARK_LEVELS[0];
-    return SPARK_LEVELS[Math.max(1, Math.round((value / max) * (SPARK_LEVELS.length - 1)))];
 }

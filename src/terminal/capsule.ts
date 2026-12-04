@@ -9,10 +9,7 @@ export interface Frame { line: string; delayMs: number }
 export const PRESENT_YEAR = 2026;
 export const MIN_YEAR = 2006;
 export const MAX_YEAR = 2046;
-// One tunnel row per year jumped, within these bounds: a short jump still gets a
-// tunnel, and the longest one (2026 → 2006 or 2046) shows each year exactly once.
-const MIN_TUNNEL_STEPS = 8;
-const MAX_TUNNEL_STEPS = 24;
+const TUNNEL_STEPS = 24;
 
 const clampYear = (year: number) => Math.min(MAX_YEAR, Math.max(MIN_YEAR, Math.round(year)));
 
@@ -20,9 +17,6 @@ const clampYear = (year: number) => Math.min(MAX_YEAR, Math.max(MIN_YEAR, Math.r
 function starRow(seed: number, width: number): string {
     let state = seed;
     const next = () => (state = (state * 16807) % 2147483647) / 2147483647;
-    // The first draw from a small seed is always tiny, which put a star in column 0
-    // of every row; discard it.
-    next();
     return Array.from({ length: width }, () => {
         const roll = next();
         if (roll < 0.05) return paint(229)('✦');
@@ -31,28 +25,13 @@ function starRow(seed: number, width: number): string {
     }).join('');
 }
 
-/** One tunnel line: stars, a widening wall, the year gauge (or a blank one), and its mirror. */
-function tunnelLine(step: number, steps: number, year: number | null): string {
+/** One tunnel line: stars, a widening wall, the year gauge, and its mirror. */
+function tunnelLine(step: number, year: number): string {
     const half = (SCREEN_WIDTH - 10) / 2;
-    const wall = 5 + Math.round((step / steps) * 25);
-    const glow = paint(GOLD_GRADIENT[Math.min(GOLD_GRADIENT.length - 1, Math.floor((step / steps) * GOLD_GRADIENT.length))]);
+    const wall = 5 + Math.round((step / TUNNEL_STEPS) * 25);
+    const glow = paint(GOLD_GRADIENT[Math.min(GOLD_GRADIENT.length - 1, Math.floor(step / 4))]);
     const walls = tone.faint('░'.repeat(wall));
-    const gauge = year === null ? tone.faint('║ ┈┈┈┈ ║') : glow(`║ ${year} ║`);
-    return `${starRow(step * 7 + 1, half - wall)}${walls} ${gauge} ${walls}${starRow(step * 13 + 5, half - wall)}`;
-}
-
-/**
- * Tunnel rows. A short jump rounds several rows to the same year: only the first
- * of them shows it and the rest show a blank gauge, except the destination,
- * which is kept for the last row. So each year appears once, the tunnel starts
- * from the present and always ends on the destination.
- */
-function tunnel(target: number): Frame[] {
-    const span = Math.abs(target - PRESENT_YEAR);
-    const steps = Math.min(MAX_TUNNEL_STEPS, Math.max(MIN_TUNNEL_STEPS, span));
-    const years = Array.from({ length: steps + 1 }, (_, step) => Math.round(PRESENT_YEAR + ((target - PRESENT_YEAR) * step) / steps));
-    const isShown = (year: number, step: number) => step === steps || (year !== years[step - 1] && year !== target);
-    return years.map((year, step) => ({ line: tunnelLine(step, steps, isShown(year, step) ? year : null), delayMs: 110 }));
+    return `${starRow(step * 7 + 1, half - wall)}${walls} ${glow(`║ ${year} ║`)} ${walls}${starRow(step * 13 + 5, half - wall)}`;
 }
 
 function launch(target: number): Frame[] {
@@ -93,5 +72,9 @@ function arrival(target: number, { host }: ScreenContext): Frame[] {
  */
 export function capsuleFrames(context: ScreenContext, requestedYear: number): Frame[] {
     const target = clampYear(requestedYear);
-    return [...launch(target), ...tunnel(target), ...arrival(target, context)];
+    const tunnel = Array.from({ length: TUNNEL_STEPS + 1 }, (_, step) => {
+        const year = Math.round(PRESENT_YEAR + ((target - PRESENT_YEAR) * step) / TUNNEL_STEPS);
+        return { line: tunnelLine(step, year), delayMs: 110 };
+    });
+    return [...launch(target), ...tunnel, ...arrival(target, context)];
 }

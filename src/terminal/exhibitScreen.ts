@@ -1,12 +1,10 @@
 import { TIMELINE_EVENTS, type TimelineEvent } from '../game/data/timelineEvents.ts';
-import type { CrewCounts } from '../journal/journalStore.ts';
 import { CYAN_GRADIENT, GOLD_GRADIENT, SCREEN_WIDTH, bold, box, padEnd, rule, tone, visibleWidth, wrap } from './ansi.ts';
 import { ART_WIDTH, artFor } from './exhibitArt.ts';
 import { bigText } from './bigText.ts';
-import { navBar, statusBar, type ScreenContext } from './screens.ts';
 
-/** Journal counts are null when the journal store is unreachable. */
-export interface ExhibitView { event: TimelineEvent; counts: CrewCounts | null }
+/** Collection count is null when the journal store is unreachable. */
+export interface ExhibitView { event: TimelineEvent; collectedBy: number | null }
 
 function header(event: TimelineEvent): string[] {
     const index = TIMELINE_EVENTS.indexOf(event);
@@ -34,17 +32,16 @@ function journalLine(collectedBy: number | null): string {
     if (collectedBy === null) return `  ${tone.faint('JOURNAL')} ${tone.dim('the crew journal is unreachable right now')}`;
     const stars = Math.min(8, collectedBy);
     const who = collectedBy === 1 ? '1 traveller' : `${collectedBy} travellers`;
-    // Empty slots use a different glyph, not just a dimmer colour, so ?plain keeps the meaning.
-    return `  ${tone.faint('JOURNAL')} ${tone.gold('★'.repeat(stars))}${tone.faint('☆'.repeat(8 - stars))} ${tone.dim('collected by')} ${who}`;
+    return `  ${tone.faint('JOURNAL')} ${tone.gold('★'.repeat(stars))}${tone.faint('★'.repeat(8 - stars))} ${tone.dim('collected by')} ${who}`;
 }
 
-/** Previous exhibit on the left, next one flush right; the timeline at either end. */
+/** Previous exhibit on the left, next one flush right. */
 function navigation(event: TimelineEvent): string {
     const index = TIMELINE_EVENTS.indexOf(event);
     const previous = TIMELINE_EVENTS[index - 1];
     const next = TIMELINE_EVENTS[index + 1];
-    const left = `${tone.faint('◀')} ${tone.dim(previous ? `${previous.year} ${previous.id}` : '/timeline')}`;
-    const right = `${tone.dim(next ? `${next.id} ${next.year}` : '/timeline')} ${tone.faint('▶')}`;
+    const left = previous ? `${tone.faint('◀')} ${tone.dim(`${previous.year} ${previous.id}`)}` : '';
+    const right = next ? `${tone.dim(`${next.id} ${next.year}`)} ${tone.faint('▶')}` : '';
     return `  ${padEnd(left, SCREEN_WIDTH - 2 - visibleWidth(right))}${right}`;
 }
 
@@ -53,10 +50,8 @@ function quote(description: string): string[] {
     return lines.map(line => `  ${tone.dim(line)}`);
 }
 
-export function exhibitScreen(context: ScreenContext, { event, counts }: ExhibitView): string[] {
-    const collectedBy = counts ? counts[event.id] ?? 0 : null;
+export function exhibitScreen({ event, collectedBy }: ExhibitView): string[] {
     return [
-        statusBar(context, `EXHIBIT · ${event.year}`, counts),
         '',
         ...box(header(event)),
         '',
@@ -71,6 +66,6 @@ export function exhibitScreen(context: ScreenContext, { event, counts }: Exhibit
         '',
         rule(),
         navigation(event),
-        ...navBar('exhibit'),
+        '',
     ];
 }
