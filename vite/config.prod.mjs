@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import archiveApi from './archiveApi.mjs';
 
 const phasermsg = () => {
     return {
@@ -18,9 +19,11 @@ const phasermsg = () => {
 }
 
 export default defineConfig({
-    base: './',
+    // Absolute base so deep links like /exhibit/higgs load their assets.
+    base: '/',
     plugins: [
         react(),
+        archiveApi(),
         phasermsg()
     ],
     logLevel: 'warning',

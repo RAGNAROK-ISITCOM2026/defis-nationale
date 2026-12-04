@@ -475,7 +475,7 @@ form input:focus { border-color: #cbb17d; outline: none; }
 .profile-score small { color: #a99bd0; font: 9px 'DM Mono', monospace; }
 .rank-bar, .cat-bar { width: 100%; height: 6px; overflow: hidden; border-radius: 6px; background: #2a1f58; }
 .rank-bar i, .cat-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #ff7b3a, #ffb347, #62e3ff); box-shadow: 0 0 10px #ffb347; transition: width .5s ease; }
-.profile-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 14px 0; }
+.profile-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 14px 0; }
 .profile-stats .profile-card { display: grid; gap: 8px; padding: 16px 20px; }
 .profile-stats strong { font: 700 30px 'Orbitron', sans-serif; color: #fff3df; }
 .profile-stats strong i { color: #a99bd0; font-size: 16px; font-style: normal; }
@@ -508,7 +508,7 @@ form input:focus { border-color: #cbb17d; outline: none; }
   .profile-score { grid-column: 1 / -1; justify-items: start; }
   .profile-avatar { width: 64px; height: 64px; font-size: 28px; }
   .profile-who h1 { font-size: 22px; }
-  .profile-stats { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .profile-stats { grid-template-columns: 1fr 1fr; gap: 8px; }
   .profile-stats .profile-card { padding: 12px; }
   .profile-stats strong { font-size: 20px; }
   .profile-columns { grid-template-columns: 1fr; }

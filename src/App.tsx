@@ -6,6 +6,7 @@ import { NeonCity } from './game/components/NeonCity';
 import { ChronoDial } from './game/components/ChronoDial';
 import { Link, useLocation } from 'react-router-dom';
 import { useProgress } from './game/state/progress';
+import { TIMELINE_EVENTS } from './game/data/timelineEvents';
 
 type Phase = 'briefing' | 'access' | 'capsule' | 'in-transit' | 'museum';
 const ARCHIVE_TRANSMISSION = '“The past is not behind us. It is a place we can still visit — and the future is waiting to be written.”';
@@ -17,9 +18,18 @@ function App() {
     const [phrase, setPhrase] = useState('');
     const progress = useProgress();
     const { traveller, destination, setTraveller, setDestination } = progress;
-    const onProfile = useLocation().pathname === '/profile';
+    // Any page (/profile, /timeline, /exhibit/…) pauses the museum underneath it.
+    const onPage = useLocation().pathname !== '/';
     const [error, setError] = useState('');
     const [transmissionText, setTransmissionText] = useState('');
+    // Briefly show journal entries that friends sent through the API.
+    const [remote, setRemote] = useState(progress.remoteNote);
+    useEffect(() => {
+        if (!progress.remoteNote) return;
+        setRemote(progress.remoteNote);
+        const timer = window.setTimeout(() => setRemote(null), 5000);
+        return () => window.clearTimeout(timer);
+    }, [progress.remoteNote]);
 
     useEffect(() => {
         if (phase !== 'access') return;
@@ -152,7 +162,9 @@ function App() {
 
             </div>
 
-            {phase === 'museum' && <MuseumExperience paused={onProfile} />}
+            {phase === 'museum' && <MuseumExperience paused={onPage} />}
+
+            {remote && <div className="remote-toast" role="status" key={remote.at}><span>📡 SHARED JOURNAL</span><strong>{TIMELINE_EVENTS.find(e => e.id === remote.id)?.title}</strong><small>added by {remote.by} · +25 points</small></div>}
 
             <div className="side-index" aria-hidden="true"><span>COLLECTION 01</span><i /><span>THE HUMAN STORY</span></div>
             <footer className="bottom-bar"><span>AN INTERACTIVE JOURNEY THROUGH TIME</span><span>48°51′ N &nbsp; 2°21′ E</span><span>SCROLL TO EXPLORE <b>↓</b></span></footer>
