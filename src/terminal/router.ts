@@ -103,10 +103,11 @@ function respond(rendering: Rendering, isPlain: boolean, sleep: Sleep): Response
 /** Answers a terminal client. `sleep` is injectable so tests skip the animation delays. */
 export async function routeTerminal(request: Request, store: JournalStore, sleep: Sleep = defaultSleep): Promise<Response> {
     const url = new URL(request.url);
-    const context: ScreenContext = { host: url.host, origin: url.origin, now: new Date() };
+    const isPlain = url.searchParams.has('plain');
+    const context: ScreenContext = { host: url.host, origin: url.origin, now: new Date(), isPlain };
     const [screen = '', argument = ''] = url.pathname.toLowerCase().split('/').filter(Boolean);
     const rendering = request.method === 'POST'
         ? await renderPost(screen, request, context, store)
         : await renderGet(screen, argument, context, store);
-    return respond(rendering, url.searchParams.has('plain'), sleep);
+    return respond(rendering, isPlain, sleep);
 }

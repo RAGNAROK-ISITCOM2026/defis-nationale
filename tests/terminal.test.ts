@@ -95,7 +95,7 @@ test('on Vercel without storage credentials the journal refuses instead of fakin
     await assert.rejects(store.readCounts(), JournalUnavailableError);
 });
 
-const CONTEXT = { host: 'x', origin: 'https://x', now: new Date() };
+const CONTEXT = { host: 'x', origin: 'https://x', now: new Date(), isPlain: false };
 const tunnelRows = (year: number) => capsuleFrames(CONTEXT, year).map(frame => stripAnsi(frame.line)).filter(line => line.includes('║'));
 
 test('the capsule tunnel shows each year once, even on a short jump', () => {
@@ -123,4 +123,12 @@ test('every screen opens with the status bar and ends with the route bar', async
         assert.match(lines[0], /◆ CHRONICLE ARCHIVE/, path);
         assert.match(lines.at(-1) ?? '', /\/timeline .*\/journal .*\/capsule\/2046 +\?plain$/, path);
     }
+});
+
+test('the home hero is pixel art in colour and left out with ?plain', async () => {
+    const coloured = (await (await get('/')).text()).split('\n');
+    const heroRows = coloured.filter(line => stripAnsi(line) === '▀'.repeat(SCREEN_WIDTH));
+    assert.equal(heroRows.length, 15);
+    assert.ok(heroRows.every(line => line.endsWith('\x1b[0m')), 'each hero row resets its colours');
+    assert.doesNotMatch(await (await get('/?plain')).text(), /▀{10}/);
 });

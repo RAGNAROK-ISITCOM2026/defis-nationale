@@ -155,7 +155,7 @@ and the browser got the normal site with status 200.
 | Server code | none (static only) | Vercel Routing Middleware |
 | Journal | per browser tab, lost on reload | shared crew journal in Redis, visible to curl and the 3D museum |
 | Website for browsers | the 3D museum | the same 3D museum, plus crew counts |
-| Tests | none | 17 `node:test` checks tied to the challenge rules |
+| Tests | none | 18 `node:test` checks tied to the challenge rules |
 | New npm dependencies | — | none |
 
 ---
@@ -231,7 +231,7 @@ terminal dashboards such as `htop`/`abtop`:
 
 | Command | Screen | File |
 |---|---|---|
-| `curl SITE` or `/help` | Home: block-letter logo, `¹MISSION` pitch beside `²ARCHIVE` stats, `³COMMANDS` table. Does not read the journal, so the elimination route never waits on Redis | `src/terminal/screens.ts` |
+| `curl SITE` or `/help` | Home: gold title band, a pixel-art hero (a time portal over the Paris skyline at dusk) with its violet caption band, block-letter logo, `¹MISSION` pitch beside `²ARCHIVE` stats, `³COMMANDS` table. Does not read the journal, so the elimination route never waits on Redis | `src/terminal/screens.ts` |
 | `curl SITE/timeline` | Axis 2006 → 2046 with a braille sparkline of journal counts above it, then two tables (recent past, futures wing) with a ★ column; the 2026 "you are here" row is highlighted | `src/terminal/screens.ts` |
 | `curl SITE/exhibit/higgs` or `/exhibit/2012` | One exhibit: ASCII art for its category, big year, text, source, crew stars (★ collected, ☆ empty), prev/next (the timeline at either end) | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` |
 | `curl SITE/journal` | The crew's shared journal: `¹PROGRESS` and `²BY WING` panels, `³COLLECTED` table with gradient bars, `⁴STILL IN THE ARCHIVE` | `src/terminal/journalScreen.ts` |
@@ -250,7 +250,8 @@ so the jury can copy and paste them.
   the **visible** width, with ANSI codes stripped.
 - `box` takes a `width`, so `sideBySide` can place two 40-column panels in one
   row; `numbered` writes the superscript section title; `truncate` cuts table
-  cells with `…`; `gradientMeter` and `sparkGlyph` draw the bars and braille columns.
+  cells with `…`; `gradientMeter` and `sparkGlyph` draw the bars and braille columns;
+  `band` draws a full-width line of solid colour (the home title and caption).
 - The highlighted row (`highlightRow`) sets its text colour together with its
   dark background, so it stays readable on light themes; `?plain` keeps the `►`
   marker, so the selection is still visible without colour.
@@ -265,6 +266,21 @@ so the jury can copy and paste them.
 - The commands table goes to two columns only when it fits in 80. Otherwise
   each description drops under its command, because a long custom domain
   could overflow.
+
+### Pixel art (`src/terminal/pixelArt.ts`)
+
+- Each character is `▀`: its foreground colours the upper pixel and its
+  background the lower one, so one 80-column line holds 80 × 2 pixels. The home
+  hero is 80 × 30 pixels, 15 lines.
+- A smooth sky can't use nearest-colour matching: dark blues land on the grey
+  ramp and the gradient bands. The sky uses a hand-picked xterm ramp instead,
+  with 4×4 ordered dithering between neighbouring steps.
+- Colour codes are written only when they change, and every line ends with a
+  full reset, so nothing leaks into the next line (the hero is about 12 KB).
+- The hero is seeded and built once per instance, so every request and every
+  recording shows the same picture.
+- With `?plain` the hero is left out (it is made only of colours, so it would
+  print as a wall of `▀`); the title and caption bands remain as plain text.
 
 ---
 
@@ -409,7 +425,7 @@ curl localhost:3000
 curl -d "id=higgs" localhost:3000/journal
 
 npm run dev-nolog     # website on :8080; /api is proxied to :3000 (vite/config.dev.mjs)
-npm test              # 17 tests, node:test, no extra dependency
+npm test              # 18 tests, node:test, no extra dependency
 ```
 
 `scripts/serve-terminal.ts` turns Node HTTP requests into web `Request`
@@ -431,6 +447,7 @@ other way round.
 | the tunnel shows each year once and ends on the destination; the star field has no fixed first column | animation regressions |
 | `?plain` exhibit shows `☆` for empty stars | meaning without colour |
 | every screen but the capsule starts with the status bar and ends with the route bar | consistent journey |
+| the home hero is 15 rows of pixel art that reset their colours, and is left out with `?plain` | flair stays readable |
 | on Vercel without credentials, the journal refuses instead of faking state | shared state is real |
 | browser → `x-middleware-next: 1`, assets pass through, curl → terminal | regression for the 500 |
 
@@ -445,6 +462,7 @@ other way round.
 | `src/terminal/router.ts` | Client detection, URL → screen, POST handling, streaming |
 | `src/terminal/ansi.ts` | 80-column layout and colour helpers (pure) |
 | `src/terminal/bigText.ts` | 3-row block font for the logo and years |
+| `src/terminal/pixelArt.ts` | Half-block pixel renderer and the home hero (pure) |
 | `src/terminal/screens.ts` | Home, timeline, 404, command list |
 | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` | Exhibit page and one ASCII drawing per category |
 | `src/terminal/journalScreen.ts` | Journal, ARCHIVED stamp, bars |

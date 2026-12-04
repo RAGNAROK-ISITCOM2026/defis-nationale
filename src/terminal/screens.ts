@@ -1,10 +1,11 @@
 import { TIMELINE_EVENTS, type TimelineEvent } from '../game/data/timelineEvents.ts';
 import type { CrewCounts } from '../journal/journalStore.ts';
 import {
-    CYAN_GRADIENT, GOLD_GRADIENT, PANEL_INNER, SCREEN_WIDTH, bold, box, center, gradientMeter, highlightRow,
+    CYAN_GRADIENT, GOLD_GRADIENT, PANEL_INNER, SCREEN_WIDTH, band, bold, box, center, gradientMeter, highlightRow,
     numbered, padEnd, sideBySide, sparkGlyph, tone, truncate, visibleWidth, wrap,
 } from './ansi.ts';
 import { bigText } from './bigText.ts';
+import { parisPortalHero } from './pixelArt.ts';
 
 /** What every screen may know about the request. */
 export interface ScreenContext {
@@ -14,6 +15,11 @@ export interface ScreenContext {
     origin: string;
     /** Request time, shown as the Paris clock in the status bar. */
     now: Date;
+    /**
+     * True for ?plain. Pixel art is made only of colours, so without them it
+     * would print as a wall of ▀; screens leave it out instead.
+     */
+    isPlain: boolean;
 }
 
 export type Place = 'home' | 'timeline' | 'exhibit' | 'journal' | 'capsule';
@@ -91,16 +97,27 @@ function archivePanelLines(): string[] {
     ];
 }
 
+// Home title bands: gold (214) on black, then violet (54) under the hero.
+const TITLE_BAND = { background: 214, foreground: 16 };
+const HERO_CAPTION = { background: 54, foreground: 230 };
+
+/** The home screen's status bar: a solid gold band with the name and the Paris clock. */
+function homeTitleBand(context: ScreenContext): string {
+    const left = ' ◆ CHRONICLE ARCHIVE  ·  INSTITUTE FOR LIVING HISTORY';
+    const right = `◷ ${PARIS_CLOCK.format(context.now)} Paris  ${TIMELINE_EVENTS.length} ◆ `;
+    return band(`${padEnd(left, SCREEN_WIDTH - visibleWidth(right))}${right}`, TITLE_BAND.background, TITLE_BAND.foreground);
+}
+
 export function homeScreen(context: ScreenContext): string[] {
     const pitch = 'A living museum of human achievement, twenty years back and twenty forward. '
         + 'Collect the stories that helped humanity grow into the crew\'s shared journal.';
-    const dot = tone.faint('·');
+    const caption = '   ▲ PARIS 2026 · the portal is open · twenty years back, twenty forward';
     return [
-        statusBar(context, ''),
+        homeTitleBand(context),
+        ...(context.isPlain ? [] : parisPortalHero()),
+        band(caption, HERO_CAPTION.background, HERO_CAPTION.foreground),
         '',
         ...bigText('CHRONICLE  ARCHIVE', GOLD_GRADIENT).map(line => center(line)),
-        '',
-        center(`${tone.dim('INSTITUTE FOR LIVING HISTORY')}  ${dot}  ${tone.green('●')} ${tone.dim('ARCHIVE LINK STABLE')}  ${dot}  ${tone.gold('2006 ↔ 2046')}`),
         '',
         ...sideBySide(
             { lines: [`${bold('History is')} ${bold(tone.gold('still happening.'))}`, ...wrap(pitch, 36)], options: { title: numbered(1, 'MISSION') } },

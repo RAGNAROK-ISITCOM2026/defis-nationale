@@ -112,6 +112,14 @@ export function truncate(text: string, width: number): string {
 }
 
 /**
+ * A full-width line of solid colour with bold text, e.g. the home title band.
+ * `text` must be plain (no colour codes) and at most SCREEN_WIDTH columns.
+ */
+export function band(text: string, background: number, foreground: number): string {
+    return `${ESC}48;5;${background}m${bold(paint(foreground)(padEnd(text, SCREEN_WIDTH)))}${ESC}49m`;
+}
+
+/**
  * The selected-row band. The text colour is set explicitly with the background,
  * so the row stays readable on light terminal themes too; ?plain keeps only the
  * text, and the caller's ► marker still shows the selection.
