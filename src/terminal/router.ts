@@ -2,12 +2,13 @@ import { TIMELINE_EVENTS } from '../game/data/timelineEvents.ts';
 import { findExhibit } from '../game/data/exhibitLookup.ts';
 import { JournalUnavailableError, type CrewCounts, type JournalStore } from '../journal/journalStore.ts';
 import { stripAnsi, tone, wrap } from './ansi.ts';
-import { MAX_YEAR, answerFrames, capsuleChallenge, capsuleFrames, clampYear, pickedOption } from './capsule.ts';
+import { MAX_YEAR, answerFrames, capsuleChallenge, capsuleFrames, challengeText, clampYear, pickedOption } from './capsule.ts';
 import type { Frame } from './effects.ts';
 import { exhibitFrames } from './exhibitScreen.ts';
 import { collectFrames, journalScreen } from './journalScreen.ts';
 import { profileScreen } from './profileScreen.ts';
-import { homeScreen, notFoundScreen, timelineFrames, type ScreenContext } from './screens.ts';
+import { curlHint, homeScreen, notFoundScreen, timelineFrames, type ScreenContext } from './screens.ts';
+import { TEXT, langFrom } from './text.ts';
 
 /**
  * Browsers always list text/html in Accept; curl, wget and HTTPie do not. This
@@ -58,11 +59,11 @@ async function renderGet(screen: string, argument: string, context: ScreenContex
     return { status: 200, frames: exhibitFrames(context, { event, counts }) };
 }
 
-function unknownExhibit(token: string): Rendering {
+function unknownExhibit(token: string, context: ScreenContext): Rendering {
     const ids = TIMELINE_EVENTS.map(event => event.id).join('  ');
     return { status: 400, lines: [
         '',
-        `  ${tone.red('✕')} No exhibit called ${tone.amber(`"${token.slice(0, 40)}"`)}. Use an id or a year:`,
+        `  ${tone.red('✕')} ${TEXT[context.lang].errors.noExhibit(tone.amber(`"${token.slice(0, 40)}"`))}`,
         ...wrap(ids, 74).map(line => `  ${tone.dim(line)}`),
         '',
     ] };
@@ -74,17 +75,20 @@ async function formField(request: Request, name: string): Promise<string> {
     return form.get(name) ?? new URL(request.url).searchParams.get(name) ?? '';
 }
 
-const unsaved = (what: string): Rendering =>
-    ({ status: 503, lines: ['', `  ${tone.red('✕')} The journal could not be reached, so ${what}. Please try again.`, ''] });
+const unsaved = (what: string, context: ScreenContext): Rendering =>
+    ({ status: 503, lines: ['', `  ${tone.red('✕')} ${TEXT[context.lang].errors.unsaved(what)}`, ''] });
 
 function unknownAnswer(year: number, answer: string, context: ScreenContext): Rendering {
+    const t = TEXT[context.lang].errors;
     const challenge = capsuleChallenge(year);
-    const choices = challenge ? challenge.options.map((option, i) => `  ${tone.gold(String(i + 1))} ${tone.faint('▸')} ${option.slice(0, 70)}`) : [];
+    const label = challenge ? challengeText(challenge, context.lang).label : (option: string) => option;
+    const choices = challenge ? challenge.options.map((option, i) => `  ${tone.gold(String(i + 1))} ${tone.faint('▸')} ${label(option).slice(0, 70)}`) : [];
     return { status: 400, lines: [
         '',
-        `  ${tone.red('✕')} ${answer ? `${tone.amber(`"${answer.slice(0, 30)}"`)} is not one of the choices.` : 'Send an answer.'} Pick a number:`,
+        `  ${tone.red('✕')} ${answer ? t.notAChoice(tone.amber(`"${answer.slice(0, 30)}"`)) : t.sendAnswer} ${t.pickNumber}`,
         ...choices,
-        `  curl ${tone.amber(`-d "answer=1" ${context.origin}/capsule/${year}`)}`,
+        // Not indented: with ?lang=en and a long host, two leading spaces would pass 80 columns.
+        curlHint(context, `/capsule/${year}`, 'answer=1'),
         '',
     ] };
 }
@@ -107,7 +111,7 @@ async function renderAnswer(argument: string, request: Request, context: ScreenC
     } catch (error) {
         if (!(error instanceof JournalUnavailableError)) throw error;
         console.error(error.message);
-        return unsaved('your answer was not saved');
+        return unsaved(TEXT[context.lang].errors.answerNotSaved, context);
     }
 }
 
@@ -119,11 +123,11 @@ async function renderAnswer(argument: string, request: Request, context: ScreenC
 async function renderPost(screen: string, argument: string, request: Request, context: ScreenContext, store: JournalStore): Promise<Rendering> {
     if (screen === 'capsule') return renderAnswer(argument, request, context, store);
     if (screen !== 'journal') {
-        return { status: 405, lines: ['', `  ${tone.red('✕')} Only /journal and /capsule accept -d. Try: curl ${tone.amber(`-d "id=higgs" ${context.origin}/journal`)}`, ''] };
+        return { status: 405, lines: ['', `  ${tone.red('✕')} ${TEXT[context.lang].errors.onlyPost}`, `  ${curlHint(context, '/journal', 'id=higgs')}`, ''] };
     }
     const token = await formField(request, 'id');
     const event = findExhibit(token);
-    if (!event) return unknownExhibit(token);
+    if (!event) return unknownExhibit(token, context);
     try {
         const count = await store.collect(event.id);
         const counts = await readCountsOrNull(store);
@@ -131,7 +135,7 @@ async function renderPost(screen: string, argument: string, request: Request, co
     } catch (error) {
         if (!(error instanceof JournalUnavailableError)) throw error;
         console.error(error.message);
-        return unsaved('nothing was saved');
+        return unsaved(TEXT[context.lang].errors.nothingSaved, context);
     }
 }
 
@@ -156,7 +160,7 @@ function respond(rendering: Rendering, isPlain: boolean, sleep: Sleep): Response
 export async function routeTerminal(request: Request, store: JournalStore, sleep: Sleep = defaultSleep): Promise<Response> {
     const url = new URL(request.url);
     const isPlain = url.searchParams.has('plain');
-    const context: ScreenContext = { host: url.host, origin: url.origin, now: new Date(), isPlain };
+    const context: ScreenContext = { host: url.host, origin: url.origin, now: new Date(), isPlain, lang: langFrom(url) };
     const [screen = '', argument = ''] = url.pathname.toLowerCase().split('/').filter(Boolean);
     const rendering = request.method === 'POST'
         ? await renderPost(screen, argument, request, context, store)

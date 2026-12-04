@@ -4,7 +4,7 @@ import { routeTerminal, wantsTerminal } from '../src/terminal/router.ts';
 import { routeJournalApi } from '../src/journal/journalApi.ts';
 import { JournalUnavailableError, createMemoryStore, storeFromEnv, type JournalStore } from '../src/journal/journalStore.ts';
 import { SCREEN_WIDTH, stripAnsi, visibleWidth } from '../src/terminal/ansi.ts';
-import { capsuleChallenge, capsuleFrames } from '../src/terminal/capsule.ts';
+import { capsuleChallenge, capsuleFrames, challengeText } from '../src/terminal/capsule.ts';
 import { TIMELINE_EVENTS } from '../src/game/data/timelineEvents.ts';
 
 // A realistic Vercel hostname, so width checks cover long copy-pastable commands.
@@ -26,8 +26,12 @@ const brokenStore: JournalStore = {
     recordWin: async () => { throw new JournalUnavailableError('down'); },
 };
 
-const SCREENS = ['/', '/help', '/timeline', '/journal', '/profile', '/capsule/2046', '/capsule/2006', '/capsule/2030', '/nowhere',
+const SCREENS_FR = ['/', '/help', '/timeline', '/journal', '/profile', '/capsule/2046', '/capsule/2006', '/capsule/2030', '/nowhere',
     ...TIMELINE_EVENTS.map(event => `/exhibit/${event.id}`)];
+/** The same screen in English: French is the default, ?lang=en switches. */
+const en = (path: string) => `${path}${path.includes('?') ? '&' : '?'}lang=en`;
+// Every layout rule holds in both languages.
+const SCREENS = [...SCREENS_FR, ...SCREENS_FR.map(en)];
 
 test('curl gets the terminal, browsers get the site', () => {
     assert.equal(wantsTerminal(new Headers(CURL_HEADERS)), true);
@@ -43,15 +47,37 @@ test('every screen is UTF-8 plain text within 80 columns', async () => {
     }
 });
 
-test('the root names the app, has no HTML and lists the commands', async () => {
-    const text = stripAnsi(await (await get('/')).text());
-    assert.doesNotMatch(text, /<[a-z!/]/i);
-    assert.match(text, /History is still happening/);
-    const mission = text.split('\n');
-    const start = mission.findIndex(line => line.includes('MISSION'));
-    assert.equal(mission.slice(start + 1).findIndex(line => line.startsWith('╰')), 3, 'the purpose takes exactly three lines');
-    assert.match(mission[start + 5], /²COMMANDS/, 'the commands follow the purpose directly');
-    for (const path of ['/timeline', '/exhibit/higgs', '/journal', '/capsule/2046', '/profile']) assert.ok(text.includes(`curl ${SITE}${path}`), path);
+test('the root names the app, has no HTML and lists the commands, in French by default and in English', async () => {
+    const cases = [['/', /L’histoire s’écrit encore/, /²COMMANDES/, ''], [en('/'), /History is still happening/, /²COMMANDS/, '?lang=en']] as const;
+    for (const [path, purpose, commands, suffix] of cases) {
+        const text = stripAnsi(await (await get(path)).text());
+        assert.doesNotMatch(text, /<[a-z!/]/i, path);
+        assert.match(text, purpose, path);
+        const mission = text.split('\n');
+        const start = mission.findIndex(line => line.includes('MISSION'));
+        assert.equal(mission.slice(start + 1).findIndex(line => line.startsWith('╰')), 3, `${path}: the purpose takes exactly three lines`);
+        assert.match(mission[start + 5], commands, `${path}: the commands follow the purpose directly`);
+        for (const route of ['/timeline', '/exhibit/higgs', '/journal', '/capsule/2046', '/profile']) assert.ok(text.includes(`curl ${SITE}${route}${suffix}`), `${path} ${route}`);
+    }
+});
+
+test('the jury\'s plain command gets French, and each language links to the other', async () => {
+    const french = stripAnsi(await (await get('/')).text());
+    assert.doesNotMatch(french, /History is|the whole timeline/);
+    assert.ok(french.includes(`curl ${SITE}/?lang=en`));
+    const english = stripAnsi(await (await get(en('/'))).text());
+    assert.ok(english.includes(`curl ${SITE}/ `) && english.includes('en français'));
+    assert.ok(english.includes(`curl "${SITE}/?plain&lang=en"`), 'a URL with & is quoted');
+});
+
+test('in English every printed link keeps ?lang=en, so following it stays in English', async () => {
+    for (const path of SCREENS_FR.map(en)) {
+        const text = stripAnsi(await (await get(path)).text());
+        const urls = text.match(/https:\/\/[^\s"]+/g) ?? [];
+        // The museum link, the "en français" switch and the exhibit sources are the only exceptions.
+        const site = urls.filter(url => url.startsWith(SITE) && url !== SITE && url !== `${SITE}/`);
+        for (const url of site) assert.match(url, /lang=en/, `${path}: ${url}`);
+    }
 });
 
 test('a curl POST changes state that the web API then reads, and back', async () => {
@@ -62,7 +88,7 @@ test('a curl POST changes state that the web API then reads, and back', async ()
 
     await routeJournalApi(new Request(`${SITE}/api/journal`, { method: 'POST', body: JSON.stringify({ id: 'mrna' }) }), store);
     const journal = stripAnsi(await (await get('/journal', store)).text());
-    assert.match(journal, new RegExp(`2 / ${TIMELINE_EVENTS.length} stories found`));
+    assert.match(journal, new RegExp(`2 / ${TIMELINE_EVENTS.length} histoires`));
 });
 
 test('exhibits can be collected by year as well as by id', async () => {
@@ -81,10 +107,10 @@ test('an unknown exhibit is refused and changes nothing', async () => {
 test('a store outage fails closed for writes and open for reads', async () => {
     const write = await post('/journal', 'id=higgs', brokenStore);
     assert.equal(write.status, 503);
-    assert.doesNotMatch(await write.text(), /ARCHIVED/);
+    assert.doesNotMatch(await write.text(), /ARCHIV/);
     const read = await get('/exhibit/higgs', brokenStore);
     assert.equal(read.status, 200);
-    assert.match(stripAnsi(await read.text()), /unreachable/);
+    assert.match(stripAnsi(await read.text()), /injoignable/);
 });
 
 test('?plain removes every colour code', async () => {
@@ -92,7 +118,7 @@ test('?plain removes every colour code', async () => {
 });
 
 test('the capsule animation ends well under the 10 second limit', () => {
-    const totalMs = capsuleFrames({ host: 'x', origin: 'https://x' }, 2046).reduce((sum, frame) => sum + frame.delayMs, 0);
+    const totalMs = capsuleFrames({ host: 'x', origin: 'https://x', now: new Date(), isPlain: false, lang: 'fr' }, 2046).reduce((sum, frame) => sum + frame.delayMs, 0);
     assert.ok(totalMs < 7000, `animation takes ${totalMs} ms`);
 });
 
@@ -101,7 +127,7 @@ test('on Vercel without storage credentials the journal refuses instead of fakin
     await assert.rejects(store.readCounts(), JournalUnavailableError);
 });
 
-const CONTEXT = { host: 'x', origin: 'https://x', now: new Date(), isPlain: false };
+const CONTEXT = { host: 'x', origin: 'https://x', now: new Date(), isPlain: false, lang: 'fr' as const };
 const tunnelRows = (year: number) => capsuleFrames(CONTEXT, year).map(frame => stripAnsi(frame.line)).filter(line => line.includes('║'));
 
 test('the capsule tunnel shows each year once, even on a short jump', () => {
@@ -118,9 +144,10 @@ test('the capsule star field has no fixed first column', () => {
 
 test('exhibit stars keep their meaning without colour', async () => {
     const store = createMemoryStore();
-    assert.match(await (await get('/exhibit/higgs?plain', store)).text(), /JOURNAL ☆{8} collected by 0/);
+    assert.match(await (await get('/exhibit/higgs?plain', store)).text(), /JOURNAL ☆{8} collecté par 0 voyageur/);
     await post('/journal', 'id=higgs', store);
-    assert.match(await (await get('/exhibit/higgs?plain', store)).text(), /JOURNAL ★☆{7} collected by 1/);
+    assert.match(await (await get('/exhibit/higgs?plain', store)).text(), /JOURNAL ★☆{7} collecté par 1 voyageur/);
+    assert.match(await (await get('/exhibit/higgs?plain&lang=en', store)).text(), /JOURNAL ★☆{7} collected by 1 traveller/);
 });
 
 test('every printed curl command is a full https:// link, never a bare host or a placeholder', async () => {
@@ -140,26 +167,39 @@ test('every screen ends with the route bar, and all but the capsule open with th
 });
 
 test('the timeline is grouped by era and shows rarity without colour', async () => {
-    const text = await (await get('/timeline?plain')).text();
+    const text = await (await get('/timeline?plain&lang=en')).text();
     for (const era of ['EARLY DIGITAL AGE', 'THE CONNECTED PRESENT', 'FUTURE PROJECTION']) assert.match(text, new RegExp(era));
     assert.match(text, /2012 ● PHYSICS +Higgs boson discovered at C… ◆◆◆◆ higgs/);
+    const french = await (await get('/timeline?plain')).text();
+    for (const era of ['DÉBUTS DE L’ÈRE NUMÉRIQUE', 'LE PRÉSENT CONNECTÉ', 'PROJECTION DU FUTUR']) assert.match(french, new RegExp(era));
+    assert.match(french, /2012 ● PHYSIQUE +Découverte du boson de Higg… ◆◆◆◆ higgs/);
 });
 
 test('an exhibit names its era, rarity and gallery', async () => {
-    const text = await (await get('/exhibit/higgs?plain')).text();
+    const text = await (await get('/exhibit/higgs?plain&lang=en')).text();
     assert.match(text, /ERA EARLY DIGITAL AGE/);
     assert.match(text, /◆◆◆◆ LEGENDARY · changed how humanity lives/);
     assert.match(text, /GALLERY Digital Dawn gallery · first room/);
+    const french = await (await get('/exhibit/higgs?plain')).text();
+    assert.match(french, /ÈRE DÉBUTS DE L’ÈRE NUMÉRIQUE/);
+    assert.match(french, /◆◆◆◆ LÉGENDAIRE · a changé la vie de l’humanité/);
+    assert.match(french, /GALERIE L’Aube numérique · première salle/);
+    assert.match(french, /Découverte du boson de Higgs au CERN/);
+    assert.match(french, /« La pièce manquante du Modèle standard est trouvée. »/);
 });
 
 test('the capsule lists the year\'s records and its challenge; only 2046 is to be continued', async () => {
-    const finale = await (await get('/capsule/2046?plain')).text();
+    const finale = await (await get('/capsule/2046?plain&lang=en')).text();
     assert.match(finale, /RECORDS · 2046/);
     assert.match(finale, /CAPSULE CHALLENGE · \+\d+/);
     assert.match(finale, /Chapter II · The Multiverse/);
-    const middle = await (await get('/capsule/2035?plain')).text();
+    const middle = await (await get('/capsule/2035?plain&lang=en')).text();
     assert.match(middle, /nothing recorded in 2035 · the nearest records/);
     assert.doesNotMatch(middle, /Multiverse/);
+    const french = await (await get('/capsule/2046?plain')).text();
+    assert.match(french, /ARCHIVES · 2046/);
+    assert.match(french, /DÉFI DE LA CAPSULE · \+\d+/);
+    assert.match(french, /Chapitre II · Le Multivers/);
 });
 
 test('a correct capsule answer is saved to the shared crew record and scores on /profile', async () => {
@@ -167,18 +207,20 @@ test('a correct capsule answer is saved to the shared crew record and scores on 
     const challenge = capsuleChallenge(2046);
     assert.ok(challenge);
     const wrong = challenge.options.findIndex(option => option !== challenge.answer) + 1;
-    assert.match(stripAnsi(await (await post('/capsule/2046', `answer=${wrong}`, store)).text()), /Not quite/);
+    assert.match(stripAnsi(await (await post(en('/capsule/2046'), `answer=${wrong}`, store)).text()), /Not quite/);
     assert.deepEqual(await store.readWins(), {});
 
-    const right = await post('/capsule/2046', `answer=${encodeURIComponent(challenge.answer)}`, store);
+    const right = await post(en('/capsule/2046'), `answer=${encodeURIComponent(challenge.answer)}`, store);
     assert.match(stripAnsi(await right.text()), /CORRECT · \+\d+ for the crew/);
     assert.deepEqual(await store.readWins(), { 2046: 1 });
-    assert.match(stripAnsi(await (await get('/capsule/2046', store)).text()), /solved by the crew 1×/);
+    assert.match(stripAnsi(await (await get(en('/capsule/2046'), store)).text()), /solved by the crew 1×/);
+    assert.match(stripAnsi(await (await get('/capsule/2046', store)).text()), /réussi par l’équipage 1×/);
 
     await post('/journal', 'id=higgs', store);
-    const profile = stripAnsi(await (await get('/profile', store)).text());
+    const profile = stripAnsi(await (await get(en('/profile'), store)).text());
     assert.match(profile, new RegExp(`${125 + challenge.points} pts`));
     assert.match(profile, /CHALLENGES 1/);
+    assert.match(stripAnsi(await (await get('/profile', store)).text()), /DÉFIS 1/);
 });
 
 test('a capsule answer that is not a choice is refused and saves nothing', async () => {
@@ -193,8 +235,8 @@ test('a correct answer during a store outage fails closed', async () => {
     assert.ok(challenge);
     const response = await post('/capsule/2046', `answer=${encodeURIComponent(challenge.answer)}`, brokenStore);
     assert.equal(response.status, 503);
-    assert.doesNotMatch(await response.text(), /CORRECT/);
-    assert.match(stripAnsi(await (await get('/profile', brokenStore)).text()), /unreachable/);
+    assert.doesNotMatch(await response.text(), /CORRECT|BONNE RÉPONSE/);
+    assert.match(stripAnsi(await (await get('/profile', brokenStore)).text()), /injoignable/);
 });
 
 test('the home hero is pixel art in colour and left out with ?plain', async () => {
@@ -256,9 +298,11 @@ test('animations only append lines, so a recorded copy reads cleanly', async () 
 });
 
 test('a collection is verified, then stamped; an exhibit is retrieved before it opens', async () => {
-    const collect = stripAnsi((await timed(curlPost('/journal', 'id=higgs'), createMemoryStore())).text);
+    const collect = stripAnsi((await timed(curlPost(en('/journal'), 'id=higgs'), createMemoryStore())).text);
     assert.ok(collect.indexOf('inking the archive stamp') < collect.indexOf('ARCHIVED'), 'the log comes before the stamp');
-    const exhibit = stripAnsi((await timed(curlGet('/exhibit/higgs'), createMemoryStore())).text);
+    const french = stripAnsi((await timed(curlPost('/journal', 'id=higgs'), createMemoryStore())).text);
+    assert.ok(french.indexOf('encrage du tampon') < french.indexOf('ARCHIVÉ'), 'the French log comes before the stamp');
+    const exhibit = stripAnsi((await timed(curlGet(en('/exhibit/higgs')), createMemoryStore())).text);
     assert.match(exhibit, /decrypting record 2012\/HIGGS ·+ ok/);
     assert.ok(exhibit.indexOf('projecting the hologram') < exhibit.indexOf('ERA EARLY DIGITAL AGE'));
 });
@@ -267,16 +311,35 @@ test('fireworks greet a correct answer, static a wrong one, and 2046 clears from
     const challenge = capsuleChallenge(2046);
     assert.ok(challenge);
     const wrong = challenge.options.findIndex(option => option !== challenge.answer) + 1;
-    const right = stripAnsi((await timed(curlPost('/capsule/2046', `answer=${encodeURIComponent(challenge.answer)}`), createMemoryStore())).text);
+    const right = stripAnsi((await timed(curlPost(en('/capsule/2046'), `answer=${encodeURIComponent(challenge.answer)}`), createMemoryStore())).text);
     assert.ok(right.indexOf('✺') < right.indexOf('CORRECT'), 'fireworks come before the verdict');
     assert.doesNotMatch(right, /[▓▒▚▞╳]/);
     const missed = stripAnsi((await timed(curlPost('/capsule/2046', `answer=${wrong}`), createMemoryStore())).text);
     assert.doesNotMatch(missed, /✺/);
     assert.match(missed, /[▓▒░▚▞█╳]/);
-    const finale = stripAnsi((await timed(curlGet('/capsule/2046'), createMemoryStore())).text);
+    const finale = stripAnsi((await timed(curlGet(en('/capsule/2046')), createMemoryStore())).text);
     // The tunnel already draws with ░, so look only between the challenge and the finale band.
     const beforeBand = finale.slice(finale.indexOf('CAPSULE CHALLENGE'), finale.indexOf('SIGNAL FROM ANOTHER DIMENSION'));
     assert.match(beforeBand, /[▓▒▚▞╳]/, 'noise before the signal clears');
-    const middle = stripAnsi((await timed(curlGet('/capsule/2035'), createMemoryStore())).text);
+    const middle = stripAnsi((await timed(curlGet(en('/capsule/2035')), createMemoryStore())).text);
     assert.doesNotMatch(middle.slice(middle.indexOf('CAPSULE CHALLENGE')), /[▓▒▚▞╳]/, 'only 2046 receives the signal');
+});
+
+test('a capsule answer may be its French or English name', async () => {
+    const challenge = capsuleChallenge(2046);
+    assert.ok(challenge);
+    for (const lang of ['fr', 'en'] as const) {
+        const store = createMemoryStore();
+        const name = challengeText(challenge, lang).label(challenge.answer);
+        const response = await post('/capsule/2046', `answer=${encodeURIComponent(name)}`, store);
+        assert.equal(response.status, 200, `${lang}: ${name}`);
+        assert.deepEqual(await store.readWins(), { 2046: 1 }, `${lang}: ${name}`);
+    }
+});
+
+test('French error messages, English with ?lang=en', async () => {
+    const store = createMemoryStore();
+    assert.match(stripAnsi(await (await post('/journal', 'id=nope', store)).text()), /Aucune pièce nommée "nope"/);
+    assert.match(stripAnsi(await (await post(en('/journal'), 'id=nope', store)).text()), /No exhibit called "nope"/);
+    assert.match(stripAnsi(await (await post('/journal', 'id=higgs', brokenStore)).text()), /rien n’a été enregistré/);
 });

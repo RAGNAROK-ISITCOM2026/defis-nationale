@@ -8,6 +8,7 @@ import {
 import { bigText } from './bigText.ts';
 import { reveal, type Frame } from './effects.ts';
 import { parisPortalHero } from './pixelArt.ts';
+import { TEXT, WEB, localizeEvent, type Lang } from './text.ts';
 
 /** What every screen may know about the request. */
 export interface ScreenContext {
@@ -22,6 +23,31 @@ export interface ScreenContext {
      * would print as a wall of ▀; screens leave it out instead.
      */
     isPlain: boolean;
+    /** French by default; English with ?lang=en. */
+    lang: Lang;
+}
+
+/**
+ * A full link to `path` that keeps the reader's language: in English every
+ * printed command carries ?lang=en, so following it stays in English.
+ */
+export function link({ origin, lang }: ScreenContext, path: string): string {
+    if (lang === 'fr') return `${origin}${path}`;
+    return `${origin}${path}${path.includes('?') ? '&' : '?'}lang=en`;
+}
+
+/**
+ * A curl command for `path`. A URL holding "&" is quoted, because an unquoted
+ * & ends the command in every shell; `form` is the -d body.
+ */
+export function curlCommand(context: ScreenContext, path: string, form?: string): string {
+    const url = link(context, path);
+    return `curl ${form ? `-d "${form}" ` : ''}${url.includes('&') ? `"${url}"` : url}`;
+}
+
+/** The same command as printed in hints: `curl` plain, its arguments in amber. */
+export function curlHint(context: ScreenContext, path: string, form?: string): string {
+    return `curl ${tone.amber(curlCommand(context, path, form).slice('curl '.length))}`;
 }
 
 export type Place = 'home' | 'timeline' | 'exhibit' | 'journal' | 'capsule' | 'profile';
@@ -36,7 +62,7 @@ export const totalCollections = (counts: CrewCounts): number => Object.values(co
  * journal, so the home screen never waits on the store.
  */
 export function statusBar(context: ScreenContext, place: string, counts?: CrewCounts | null): string {
-    const crumb = `${bold(tone.gold('◆ CHRONICLE ARCHIVE'))} ${place ? `${tone.faint('›')} ${bold(place)}` : tone.dim('─ living museum')}`;
+    const crumb = `${bold(tone.gold('◆ CHRONICLE ARCHIVE'))} ${place ? `${tone.faint('›')} ${bold(place)}` : tone.dim(`─ ${TEXT[context.lang].livingMuseum}`)}`;
     const stars = counts ? `  ${tone.gold(`${totalCollections(counts)} ★`)}` : '';
     const right = `${tone.dim(`◷ ${PARIS_CLOCK.format(context.now)} Paris`)}  ${tone.dim(`${TIMELINE_EVENTS.length} ◆`)}${stars}`;
     return ` ${padEnd(crumb, SCREEN_WIDTH - 2 - visibleWidth(right))}${right}`;
@@ -53,10 +79,12 @@ const NAV_ITEMS: readonly (readonly [Place, string, string])[] = [
  * contains anything that looks like an HTML tag. Six routes only fit 80
  * columns with two-space gaps, so ?plain is listed on the home screen instead.
  */
-export function navBar(current?: Place): string[] {
+export function navBar({ lang }: ScreenContext, current?: Place): string[] {
     const items = NAV_ITEMS.map(([place, icon, path]) =>
         place === current ? bold(tone.gold(`${icon} ${path}`)) : `${tone.faint(icon)} ${tone.dim(path)}`);
-    return [tone.faint('─'.repeat(SCREEN_WIDTH)), ` ${items.join('  ')}`, ''];
+    // The paths alone would open the French screens, so the English bar says how to stay in English.
+    const label = lang === 'en' ? '── add ?lang=en ' : '';
+    return [tone.faint(label + '─'.repeat(SCREEN_WIDTH - label.length)), ` ${items.join('  ')}`, ''];
 }
 
 /**
@@ -66,38 +94,52 @@ export function navBar(current?: Place): string[] {
  */
 export function hintLines(label: string, command: string): string[] {
     const line = `  ${label} ${command}`;
-    return visibleWidth(line) <= SCREEN_WIDTH ? [line] : [`  ${label}`, `  ${command}`];
+    if (visibleWidth(line) <= SCREEN_WIDTH) return [line];
+    if (visibleWidth(`  ${command}`) <= SCREEN_WIDTH) return [`  ${label}`, `  ${command}`];
+    if (visibleWidth(command) <= SCREEN_WIDTH) return [`  ${label}`, command];
+    // A long host, a long id and ?lang=en can pass 80 columns even alone (never on
+    // ragnarok.buildcom.tn, whose worst case is 77): break before the URL with a
+    // shell line continuation, so it still pastes as one command.
+    const at = command.indexOf('https://');
+    return [`  ${label}`, `${command.slice(0, at).trimEnd()} \\`, `  ${command.slice(at)}`];
 }
 
 interface Command { usage: string; purpose: string }
 
-/** Full https:// links, the same URLs a browser opens on the website, so each one can be clicked or pasted. */
-export function commandList({ origin }: ScreenContext): Command[] {
+/**
+ * Full https:// links, the same URLs a browser opens on the website, so each
+ * one can be clicked or pasted. The last one switches language.
+ */
+export function commandList(context: ScreenContext): Command[] {
+    const t = TEXT[context.lang].commands;
+    const other = context.lang === 'fr' ? `${context.origin}/?lang=en` : `${context.origin}/`;
     return [
-        { usage: `curl ${origin}/timeline`, purpose: 'the whole timeline' },
-        { usage: `curl ${origin}/exhibit/higgs`, purpose: 'one exhibit, up close' },
-        { usage: `curl ${origin}/journal`, purpose: 'the crew\'s shared journal' },
-        { usage: `curl -d "id=higgs" ${origin}/journal`, purpose: 'collect a story' },
-        { usage: `curl ${origin}/capsule/2046`, purpose: `engage the time drive ${tone.gold('✦')}` },
-        { usage: `curl ${origin}/profile`, purpose: 'the crew\'s score and rank' },
-        { usage: `curl ${origin}/?plain`, purpose: 'any screen, without colours' },
+        { usage: curlCommand(context, '/timeline'), purpose: t.timeline },
+        { usage: curlCommand(context, '/exhibit/higgs'), purpose: t.exhibit },
+        { usage: curlCommand(context, '/journal'), purpose: t.journal },
+        { usage: curlCommand(context, '/journal', 'id=higgs'), purpose: t.collect },
+        { usage: curlCommand(context, '/capsule/2046'), purpose: `${t.capsule} ${tone.gold('✦')}` },
+        { usage: curlCommand(context, '/profile'), purpose: t.profile },
+        { usage: curlCommand(context, '/?plain'), purpose: t.plain },
+        { usage: `curl ${other}`, purpose: TEXT[context.lang].langSwitch.label },
     ];
 }
 
 /** A two-column table when it fits `width`; otherwise each purpose drops under its command. */
-function renderCommands(commands: Command[], width: number): string[] {
+function renderCommands(commands: Command[], width: number, lang: Lang): string[] {
     const usageWidth = Math.max(...commands.map(c => c.usage.length)) + 4;
     const fits = usageWidth + Math.max(...commands.map(c => visibleWidth(c.purpose))) <= width;
     const shown = (usage: string) => `${tone.faint('$')} ${usage.replace(/^curl( -d "[^"]*")?/, m => tone.amber(m))}`;
+    const t = TEXT[lang].commands;
     if (!fits) return commands.flatMap(({ usage, purpose }) => [shown(usage), `    ${tone.dim(purpose)}`]);
     return [
-        tone.faint(padEnd('  CMD', usageWidth) + 'WHAT'),
+        tone.faint(padEnd(`  ${t.cmd}`, usageWidth) + t.what),
         ...commands.map(({ usage, purpose }) => `${padEnd(shown(usage), usageWidth)}${tone.dim(purpose)}`),
     ];
 }
 
 const commandsPanel = (context: ScreenContext, index: number) =>
-    box(renderCommands(commandList(context), PANEL_INNER), { title: numbered(index, 'COMMANDS') });
+    box(renderCommands(commandList(context), PANEL_INNER, context.lang), { title: numbered(index, TEXT[context.lang].commands.title) });
 
 // Home title bands: gold (214) on black, then violet (54) under the hero.
 const TITLE_BAND = { background: 214, foreground: 16 };
@@ -105,13 +147,14 @@ const HERO_CAPTION = { background: 54, foreground: 230 };
 
 /** The home screen's status bar: a solid gold band with the name and the Paris clock. */
 function homeTitleBand(context: ScreenContext): string {
-    const left = ' ◆ CHRONICLE ARCHIVE  ·  INSTITUTE FOR LIVING HISTORY';
+    const left = ` ◆ CHRONICLE ARCHIVE  ·  ${WEB[context.lang].topbar.tagline}`;
     const right = `◷ ${PARIS_CLOCK.format(context.now)} Paris  ${TIMELINE_EVENTS.length} ◆ `;
     return band(`${padEnd(left, SCREEN_WIDTH - visibleWidth(right))}${right}`, TITLE_BAND.background, TITLE_BAND.foreground);
 }
 
 export function homeScreen(context: ScreenContext): string[] {
-    const caption = '   ▲ PARIS 2026 · the portal is open · twenty years back, twenty forward';
+    const t = TEXT[context.lang].home;
+    const caption = `   ▲ ${t.caption}`;
     return [
         homeTitleBand(context),
         ...(context.isPlain ? [] : parisPortalHero()),
@@ -121,13 +164,13 @@ export function homeScreen(context: ScreenContext): string[] {
         '',
         // The brief asks for the app's purpose in three lines: exactly three, full width.
         ...box([
-            `${bold('History is')} ${bold(tone.gold('still happening.'))}`,
-            'A living museum of human achievement: twenty years back, twenty forward.',
-            'Collect its stories into one journal, shared by curl and the 3D museum.',
+            `${bold(t.mission[0])} ${bold(tone.gold(t.mission[1]))}`,
+            t.mission[2],
+            t.mission[3],
         ], { title: numbered(1, 'MISSION') }),
         // Commands follow the purpose directly, so no other panel reads as part of it.
         ...commandsPanel(context, 2),
-        ...navBar('home'),
+        ...navBar(context, 'home'),
     ];
 }
 
@@ -145,17 +188,17 @@ export function rarityPips(event: TimelineEvent): string {
 }
 
 /** "LEGENDARY · changed how humanity lives", in the rarity's colour. */
-export function rarityLabel(event: TimelineEvent): string {
+export function rarityLabel(event: TimelineEvent, lang: Lang): string {
     const rarity = rarityOf(event);
-    const { label, note } = RARITY[rarity];
+    const { label, note } = WEB[lang].rarity[rarity];
     return `${paint(RARITY_COLOR[rarity])(label.toUpperCase())} ${tone.faint('·')} ${tone.dim(note.charAt(0).toLowerCase() + note.slice(1))}`;
 }
 
 /** Eras that hold at least one exhibit, oldest first. */
 const erasOnShow = () => ERAS.filter(era => TIMELINE_EVENTS.some(event => eraOf(event).id === era.id));
 const YOU_ARE_HERE = bold(tone.gold('▲'));
-/** Table label: the first word of a category ("MEDICINE & BIOTECH" → "MEDICINE"), so it fits its column. */
-const shortCategory = (category: string) => truncate(category.split(' & ')[0], 10);
+/** Table label: a short name for the category ("MEDICINE & BIOTECH" → "MEDICINE"), so it fits its column. */
+const shortCategory = (event: TimelineEvent, lang: Lang) => truncate(TEXT[lang].timeline.short[event.category], 10);
 
 /** Braille columns over each exhibit's year, as tall as its share of the journal. */
 function journalSpark(counts: CrewCounts): string {
@@ -168,7 +211,7 @@ function journalSpark(counts: CrewCounts): string {
     return row.join('');
 }
 
-function timelineAxis(counts: CrewCounts | null): string[] {
+function timelineAxis(counts: CrewCounts | null, lang: Lang): string[] {
     const labels = Array<string>(PANEL_INNER).fill(' ');
     for (const year of [2006, 2016, 2026, 2036, 2046]) {
         const start = Math.min(PANEL_INNER - 4, Math.max(0, axisColumn(year) - 2));
@@ -177,19 +220,23 @@ function timelineAxis(counts: CrewCounts | null): string[] {
     const axis = Array<string>(PANEL_INNER).fill(tone.faint('─'));
     for (const event of TIMELINE_EVENTS) axis[axisColumn(event.year)] = marker(event);
     axis[axisColumn(2026)] = YOU_ARE_HERE;
-    const legend = `${tone.gold('●')} ${tone.dim('documented')}   ${tone.cyan('◌')} ${tone.dim('imagined')}   ${tone.gold('▲')} ${tone.dim('Paris 2026')}   ${tone.gold('⣿')} ${tone.dim('journal')}   ${tone.gold('◆')} ${tone.dim('rarity')}`;
-    return [...(counts ? [journalSpark(counts)] : []), axis.join(''), tone.dim(labels.join('')), center(legend, PANEL_INNER), ...recoveredLines(counts)];
+    const t = TEXT[lang].timeline.legend;
+    const legend = `${tone.gold('●')} ${tone.dim(t.documented)}   ${tone.cyan('◌')} ${tone.dim(t.imagined)}   ${tone.gold('▲')} ${tone.dim(t.here)}   ${tone.gold('⣿')} ${tone.dim(t.journal)}   ${tone.gold('◆')} ${tone.dim(t.rarity)}`;
+    return [...(counts ? [journalSpark(counts)] : []), axis.join(''), tone.dim(labels.join('')), center(legend, PANEL_INNER), ...recoveredLines(counts, lang)];
 }
 
 /** "12 / 36 achievements recovered by the crew": the shared journal is the crew's discovery log. */
-function recoveredLines(counts: CrewCounts | null): string[] {
+function recoveredLines(counts: CrewCounts | null, lang: Lang): string[] {
     if (!counts) return [];
     const recovered = TIMELINE_EVENTS.filter(event => (counts[event.id] ?? 0) > 0).length;
     const bar = gradientMeter(Math.round((recovered / TIMELINE_EVENTS.length) * 20), 20, GOLD_GRADIENT);
-    return ['', center(`${bar} ${bold(`${recovered} / ${TIMELINE_EVENTS.length}`)} ${tone.dim('achievements recovered by the crew')}`, PANEL_INNER)];
+    return ['', center(`${bar} ${bold(`${recovered} / ${TIMELINE_EVENTS.length}`)} ${tone.dim(TEXT[lang].timeline.recovered)}`, PANEL_INNER)];
 }
 
-const TABLE_HEADER = tone.faint(`${padEnd(' YEAR', 8)}${padEnd('CATEGORY', 11)}${padEnd('TITLE', 29)}${padEnd('RARE', 5)}${padEnd('ID', 19)}   ★`);
+function tableHeader(lang: Lang): string {
+    const t = TEXT[lang].timeline.header;
+    return tone.faint(`${padEnd(` ${t.year}`, 8)}${padEnd(t.category, 11)}${padEnd(t.title, 29)}${padEnd(t.rare, 5)}${padEnd('ID', 19)}   ★`);
+}
 
 function starCell(counts: CrewCounts | null, id: string): string {
     if (!counts) return tone.faint('  -');
@@ -197,15 +244,15 @@ function starCell(counts: CrewCounts | null, id: string): string {
     return count > 0 ? tone.gold(`${String(count).padStart(3)}★`) : tone.faint('  ·');
 }
 
-function timelineRow(event: TimelineEvent, counts: CrewCounts | null): string {
-    const title = truncate(event.title, 28);
-    return ` ${tone.amber(String(event.year))} ${marker(event)} ${padEnd(tone.dim(shortCategory(event.category)), 11)}`
+function timelineRow(event: TimelineEvent, counts: CrewCounts | null, lang: Lang): string {
+    const title = truncate(localizeEvent(event, lang).title, 28);
+    return ` ${tone.amber(String(event.year))} ${marker(event)} ${padEnd(tone.dim(shortCategory(event, lang)), 11)}`
         + `${padEnd(event.kind === 'documented' ? title : tone.cyan(title), 29)}${rarityPips(event)} `
         + `${padEnd(tone.faint(event.id), 19)}${starCell(counts, event.id)}`;
 }
 
 /** The present, closing the Connected Present room: no exhibit stands for it, so it gets its own highlighted row. */
-const youAreHereRow = () => highlightRow(padEnd('►2026 ▲ YOU ARE HERE · Paris 2026, the night of the Nuit de l\'Info', PANEL_INNER));
+const youAreHereRow = (lang: Lang) => highlightRow(padEnd(TEXT[lang].timeline.youAreHere, PANEL_INNER));
 
 /** Room title with the room's own year span, e.g. "EARLY DIGITAL AGE · 2006 — 2020 · 12". */
 function roomTitle(index: number, name: string, events: TimelineEvent[], color?: Paint): string {
@@ -221,28 +268,29 @@ export const ERA_STYLE: Record<EraId, { frame: Paint; title: Paint }> = {
     future: { frame: tone.teal, title: tone.cyan },
 };
 
-function eraRoom(index: number, eraId: EraId, counts: CrewCounts | null): string[] {
+function eraRoom(index: number, eraId: EraId, counts: CrewCounts | null, lang: Lang): string[] {
     const events = TIMELINE_EVENTS.filter(event => eraOf(event).id === eraId);
-    const era = ERAS.find(candidate => candidate.id === eraId);
-    const rows = [TABLE_HEADER, ...events.map(event => timelineRow(event, counts)), ...(eraId === 'modern' ? [youAreHereRow()] : [])];
+    const rows = [tableHeader(lang), ...events.map(event => timelineRow(event, counts, lang)), ...(eraId === 'modern' ? [youAreHereRow(lang)] : [])];
     const { frame, title } = ERA_STYLE[eraId];
-    return box(rows, { color: frame, title: roomTitle(index, era?.name ?? eraId, events, title) });
+    return box(rows, { color: frame, title: roomTitle(index, WEB[lang].eras[eraId].name, events, title) });
 }
 
 /** How to open one exhibit; the "(an id or a year)" hint is dropped when a long origin leaves no room. */
-function readOneLine(origin: string): string {
-    const line = `  ${tone.dim('read one →')} curl ${tone.amber(`${origin}/exhibit/2012`)}`;
-    const hint = ` ${tone.faint('(an id or a year)')}`;
+function readOneLine(context: ScreenContext): string {
+    const t = TEXT[context.lang].timeline;
+    const line = `  ${tone.dim(t.readOne)} curl ${tone.amber(link(context, '/exhibit/2012'))}`;
+    const hint = ` ${tone.faint(t.idOrYear)}`;
     return visibleWidth(line + hint) <= SCREEN_WIDTH ? line + hint : line;
 }
 
 function timelineParts(context: ScreenContext, counts: CrewCounts | null) {
     // One room per historical era, as on the web timeline.
-    const rooms = erasOnShow().flatMap((era, i) => eraRoom(i + 2, era.id, counts));
+    const t = TEXT[context.lang];
+    const rooms = erasOnShow().flatMap((era, i) => eraRoom(i + 2, era.id, counts, context.lang));
     return {
-        top: [statusBar(context, 'TIMELINE', counts), ''],
-        axis: box(timelineAxis(counts), { title: numbered(1, `THE LIVING TIMELINE · 2006 ↔ 2046 · ${TIMELINE_EVENTS.length} EXHIBITS`) }),
-        rooms: [...rooms, readOneLine(context.origin), ...navBar('timeline')],
+        top: [statusBar(context, t.place.timeline, counts), ''],
+        axis: box(timelineAxis(counts, context.lang), { title: numbered(1, t.timeline.title(TIMELINE_EVENTS.length)) }),
+        rooms: [...rooms, readOneLine(context), ...navBar(context, 'timeline')],
     };
 }
 
@@ -259,12 +307,12 @@ export function timelineFrames(context: ScreenContext, counts: CrewCounts | null
 
 export function notFoundScreen(context: ScreenContext, path: string): string[] {
     return [
-        statusBar(context, 'NOT FOUND'),
+        statusBar(context, TEXT[context.lang].place.notFound),
         '',
-        `  ${tone.red('✕')} ${bold('Nothing is archived at')} ${tone.amber(path.slice(0, 50))}`,
-        `  ${tone.dim('The archive answers these commands:')}`,
+        `  ${tone.red('✕')} ${bold(TEXT[context.lang].notFound.nothing)} ${tone.amber(path.slice(0, 50))}`,
+        `  ${tone.dim(TEXT[context.lang].notFound.answers)}`,
         '',
         ...commandsPanel(context, 1),
-        ...navBar(),
+        ...navBar(context),
     ];
 }

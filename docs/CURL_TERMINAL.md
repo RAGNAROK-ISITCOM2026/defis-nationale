@@ -234,7 +234,7 @@ instead of the status bar), a layout inspired by terminal dashboards such as
 
 The screens carry the same content as the web routes: the timeline's **eras**
 and **rarity** (`src/game/achievements/eras.ts`), the exhibit's **gallery**
-(`galleryOf` in `exhibitLookup.ts`), the capsule's records, challenge and
+(`galleryIndex` in `exhibitLookup.ts`, named per language in `text.ts`), the capsule's records, challenge and
 2046 finale (`capsuleQuestion` in `challenges.ts`), and the profile's points
 and ranks (`src/game/state/scoring.ts`). Each of those has one owner that the
 web pages and the terminal both import. curl has no traveller of its own, so
@@ -254,6 +254,44 @@ what the crew has recovered.
 | any other path | 404 with the command list | `src/terminal/screens.ts` |
 
 Add `?plain` to any URL to strip all colour codes.
+
+### Languages: French by default, `?lang=en` for English (`src/terminal/text.ts`)
+
+The challenge is French, so a plain `curl https://ragnarok.buildcom.tn` (the
+jury's command) answers in French; `?lang=en` switches any screen, GET or
+POST, to English (`?lang=fr` is accepted too). Routes, payloads and the shared
+Redis state are the same in both languages; only the visible text changes.
+
+- **One source for the content.** Exhibit texts come from the website's
+  `src/i18n/content.fr.ts`; eras, rarity, categories, ranks, the capsule
+  question wording and the 2046 finale from `src/i18n/fr.ts` and `en.ts`. The
+  terminal never copies them. Only the terminal's own labels (panel titles,
+  hints, log lines, the three mission lines) are in the `TEXT` table of
+  `text.ts`, typed so French must provide every English key.
+- **Why not reuse `content.ts`'s `localizeEvent`:** it imports React, which the
+  unbundled middleware cannot load. `text.ts` has a three-line pure copy. The
+  i18n files it does import hold only data and type-only imports; the
+  middleware test loads French screens to prove it.
+- **Lookups keep the original event.** `localizeEvent` returns a copy, so code
+  that finds an exhibit's place (`TIMELINE_EVENTS.indexOf`) uses the original
+  and only the printed text is translated.
+- **Links keep the language.** In English every printed command carries
+  `?lang=en` (`link`, `curlCommand`, `curlHint` in `screens.ts`), so following
+  a hint stays in English; the route bar's rule reads "add ?lang=en". A URL
+  that also holds `?plain` is printed in quotes, `curl "…/?plain&lang=en"`,
+  because an unquoted `&` ends the command in every shell. The home command
+  list ends with the switch to the other language.
+- **Capsule answers in either language.** The challenge is shown as on the
+  web (`challengeText`, after `content.ts`): options are stored as neutral
+  values (an exhibit id, a category key) and printed by name. `answer=` takes
+  the number, the value, or the name in French or English.
+- **Width.** French runs longer. Where a hint and its command don't fit on one
+  line, `hintLines` puts the command under the label; if the command alone is
+  too wide (only with a long host, a long id and `?lang=en`, never on
+  `ragnarok.buildcom.tn`, whose worst case is 77 columns), it breaks before
+  the URL with a shell line continuation (`\`). The capsule's answer command
+  moves under its panel when it can't fit inside. The block font has no room
+  for an accent, so "À SUIVRE" draws À like A.
 
 Every command printed on screen is a full link built from the request
 (`url.origin`, e.g. `curl https://ragnarok.buildcom.tn/timeline`), so the jury
@@ -489,7 +527,9 @@ other way round.
 
 | Test | Challenge rule it protects |
 |---|---|
-| every screen ≤ 80 visible columns, `text/plain; charset=utf-8` (checked with a long Vercel hostname) | 80 columns, UTF-8 |
+| every screen ≤ 80 visible columns, `text/plain; charset=utf-8` (checked with a long Vercel hostname), in French and in English, like every layout test below | 80 columns, UTF-8 |
+| the jury's plain command gets French; `?lang=en` gets English; each home links to the other; in English every printed link keeps `?lang=en` and a URL with `&` is quoted | French default, English option |
+| exhibits, eras, rarity, galleries, the timeline, the capsule, errors and the profile read in French by default; a capsule answer may be its French or English name | translated content |
 | `/` has no HTML tags, the purpose in exactly three lines, and every command as a full link | elimination level |
 | every printed `curl` command is a full `https://` link; no screen has a `<placeholder>` | pasteable commands |
 | a curl POST shows in `GET /api/journal`, a web POST shows in `curl /journal` | interaction visible on both sides |
@@ -525,6 +565,7 @@ other way round.
 | `src/terminal/screens.ts` | Home, timeline, 404, command list |
 | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` | Exhibit page and one ASCII drawing per category |
 | `src/terminal/journalScreen.ts` | Journal, ARCHIVED stamp, bars |
+| `src/terminal/text.ts` | `Lang`, `?lang=en`, the terminal's FR/EN labels, and access to the website's translations (`src/i18n`) |
 | `src/terminal/effects.ts` | `Frame`, `reveal`, and the shared effects: log lines, seeded glitch, fireworks (pure) |
 | `src/terminal/capsule.ts` | Append-only time-jump animation, records, capsule challenge and its animated answer screen |
 | `src/terminal/profileScreen.ts` | The crew profile |
@@ -532,7 +573,7 @@ other way round.
 | `src/journal/journalStore.ts` | Storage adapter: Upstash REST, memory, unconfigured |
 | `src/journal/journalApi.ts` | `GET/POST /api/journal` for the web |
 | `src/journal/journalClient.ts` | Browser client for that API |
-| `src/game/data/exhibitLookup.ts` | Find an exhibit by id or year; the exhibit a jump lands on; its gallery |
+| `src/game/data/exhibitLookup.ts` | Find an exhibit by id or year; the exhibit a jump lands on; its gallery (index) |
 | `scripts/serve-terminal.ts` | Local stand-in for Vercel |
 | `tests/*.test.ts` | Checks above |
 
@@ -540,7 +581,7 @@ other way round.
 
 | Level | Points | Where |
 |---|---|---|
-| Home (elimination) | — | `/`: app name, 3-line pitch, command list, no HTML |
+| Home (elimination) | — | `/`: app name, 3-line pitch, command list, no HTML; in French by default (the challenge language), English with `?lang=en` |
 | Journey | 6 | `/timeline`, `/exhibit/<id or year>`, `/journal`, `/capsule/<year>`, `/profile`, real content from `timelineEvents.ts` |
 | Interaction | 6 | `curl -d "id=…" /journal` ↔ museum "Add story to journal", one shared Redis journal; `curl -d "answer=…" /capsule/<year>` saves to the shared crew record that `/profile` scores |
 | Flair | 6 | dashboard layout (status bar, numbered panels, route bar, highlighted rows, braille sparkline, gradient bars), gradient block logo, category ASCII art, colour roles, timeline axis, ARCHIVED stamp, bars, streamed time-jump tunnel, plus streamed effects on every action: retrieval log, departures-board timeline, stamp drop, fireworks, glitch signal |
