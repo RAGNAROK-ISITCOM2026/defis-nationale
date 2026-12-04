@@ -1,0 +1,26 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import middleware from '../middleware.ts';
+
+const SITE = 'https://defis-nationale-2026.vercel.app';
+const BROWSER_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+
+// Regression: returning nothing from Vercel middleware crashed every request
+// with 500 MIDDLEWARE_INVOCATION_FAILED, website included.
+test('browsers are always handed to the static site with an explicit continue', async () => {
+    const response = await middleware(new Request(`${SITE}/`, { headers: { accept: BROWSER_ACCEPT } }));
+    assert.equal(response.headers.get('x-middleware-next'), '1');
+    assert.equal(response.status, 200);
+});
+
+test('built assets continue to the static site even for curl', async () => {
+    const response = await middleware(new Request(`${SITE}/assets/index.js`, { headers: { accept: '*/*' } }));
+    assert.equal(response.headers.get('x-middleware-next'), '1');
+});
+
+test('curl gets the terminal home screen', async () => {
+    const response = await middleware(new Request(`${SITE}/`, { headers: { accept: '*/*', 'user-agent': 'curl/8.5.0' } }));
+    assert.equal(response.headers.get('content-type'), 'text/plain; charset=utf-8');
+    assert.equal(response.headers.get('x-middleware-next'), null);
+    assert.match(await response.text(), /COMMANDS/);
+});
