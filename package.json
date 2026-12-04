@@ -2,7 +2,6 @@
   "name": "chronicle-archive",
   "description": "An interactive history expedition built with Phaser, React, and TypeScript.",
   "version": "1.1.0",
-  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/phaserjs/template-react-ts.git"
@@ -22,17 +21,18 @@
     "typescript"
   ],
   "scripts": {
-    "dev": "node log.cjs dev & vite --config vite/config.dev.mjs",
-    "build": "node log.cjs build & vite build --config vite/config.prod.mjs",
+    "dev": "node log.js dev & vite --config vite/config.dev.mjs",
+    "build": "node log.js build & vite build --config vite/config.prod.mjs",
     "dev-nolog": "vite --config vite/config.dev.mjs",
     "build-nolog": "vite build --config vite/config.prod.mjs",
-    "terminal": "node scripts/serve-terminal.ts",
-    "test": "node --test \"tests/**/*.test.ts\""
+    "share": "vite --config vite/config.dev.mjs --host",
+    "serve": "node server/serve.mjs"
   },
   "dependencies": {
     "phaser": "4.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-router-dom": "^7.18.7",
     "three": "^0.187.0"
   },
   "devDependencies": {

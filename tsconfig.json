@@ -9,9 +9,6 @@
     /* Bundler mode */
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
-    /* Vercel compiles middleware.ts file by file without bundling: rewrite
-       "./x.ts" imports to "./x.js" so the deployed files can find each other. */
-    "rewriteRelativeImportExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
