@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -21,6 +21,7 @@ import { createAmbience, isSoundOn, playApproach, setSoundOn, resumeMusic, setMu
 import { isMilestone } from '../achievements/milestones';
 import { t as strings, useT } from '../../i18n/i18n';
 import { useLocalize } from '../../i18n/content';
+import { buildSpinStatue, SPIN_STATUE } from '../spin/spinStatue';
 
 type Props = { paused?: boolean };
 type Exhibit = TimelineEvent & { position: THREE.Vector3 };
@@ -166,6 +167,10 @@ export function MuseumExperience({ paused = false }: Props) {
     const [now, setNow] = useState(Date.now());
     const [finale, setFinale] = useState(false);
     const [talker, setTalker] = useState<{ npc: Npc; line: string } | null>(null);
+    const [nearSpin, setNearSpin] = useState(false);
+    const navigate = useNavigate();
+    const openSpin = useCallback(() => { if (!pausedRef.current) navigate('/spin'); }, [navigate]);
+    const openSpinRef = useRef(openSpin); openSpinRef.current = openSpin;
     const keys = useRef(new Set<string>());
     const exhibitsRef = useRef<Exhibit[]>([]);
     const displaysRef = useRef(new Map<string, AchievementDisplay>());
@@ -266,6 +271,8 @@ export function MuseumExperience({ paused = false }: Props) {
         scene.add(new THREE.HemisphereLight(0xc9bcff, 0x1a0f2a, 0.7));
         const { floaters, dust, steel, holos, portalCore, portalLight } = buildGallery(scene, anisotropy);
         const crowd = buildNpcs(scene);
+        // The Lucky Time Spin monument stands in the middle of the second gallery.
+        const statue = buildSpinStatue(steel); scene.add(statue.group);
         const composer = new EffectComposer(renderer);
         composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
         composer.setSize(host.clientWidth, host.clientHeight);
@@ -275,16 +282,27 @@ export function MuseumExperience({ paused = false }: Props) {
         composer.addPass(new OutputPass());
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        let dragging = false, lastX = 0, lastY = 0, pitch = 0, bobTime = 0, stepPhase = 0, lastMix = 0;
+        let dragging = false, lastX = 0, lastY = 0, downX = 0, downY = 0, pitch = 0, bobTime = 0, stepPhase = 0, lastMix = 0;
         const canvas = renderer.domElement;
-        const onDown = (e: PointerEvent) => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; };
+        // A click (not a drag) on the monument opens the Lucky Time Spin.
+        const raycaster = new THREE.Raycaster(); raycaster.far = 9;
+        const pointsAtStatue = (e: PointerEvent) => {
+            const rect = canvas.getBoundingClientRect();
+            raycaster.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), camera);
+            return raycaster.intersectObject(statue.hit, false).length > 0;
+        };
+        const onDown = (e: PointerEvent) => { dragging = true; lastX = downX = e.clientX; lastY = downY = e.clientY; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; };
         const onMove = (e: PointerEvent) => {
-            if (!dragging) return;
+            if (!dragging) { if (e.pointerType === 'mouse') canvas.style.cursor = pointsAtStatue(e) ? 'pointer' : 'grab'; return; }
             camera.rotation.y += (e.clientX - lastX) * 0.004;
             pitch = Math.max(-0.6, Math.min(0.6, pitch + (e.clientY - lastY) * 0.003));
             lastX = e.clientX; lastY = e.clientY;
         };
-        const onUp = () => { dragging = false; canvas.style.cursor = 'grab'; };
+        const onUp = (e: PointerEvent) => {
+            const wasClick = dragging && e.type === 'pointerup' && Math.hypot(e.clientX - downX, e.clientY - downY) < 6;
+            dragging = false; canvas.style.cursor = 'grab';
+            if (wasClick && pointsAtStatue(e)) openSpinRef.current();
+        };
         canvas.style.cursor = 'grab'; canvas.style.touchAction = 'none';
         canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove); canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', onUp);
 
@@ -310,9 +328,10 @@ export function MuseumExperience({ paused = false }: Props) {
             { x: 0, z: 12.4, w: 25, d: 0.5 }, { x: 0, z: -30.5, w: 25, d: 0.5 },
             ...[-13.5, -5.2].flatMap(z => [{ x: -8.8, z, w: 7.6, d: 0.5 }, { x: 8.8, z, w: 7.6, d: 0.5 }]),
             ...ISLANDS.map(i => ({ x: i.x, z: i.z, w: 1.5, d: 1.5 })),
+            { x: SPIN_STATUE.x, z: SPIN_STATUE.z, w: SPIN_STATUE.footprint, d: SPIN_STATUE.footprint },
         ];
         // Everything that hums: island holograms and future-era projectors.
-        const holoSpots: [number, number][] = [...ISLANDS.map(i => [i.x, i.z] as [number, number]), ...projectorSolids.map(p => [p.x, p.z] as [number, number])];
+        const holoSpots: [number, number][] = [[SPIN_STATUE.x, SPIN_STATUE.z], ...ISLANDS.map(i => [i.x, i.z] as [number, number]), ...projectorSolids.map(p => [p.x, p.z] as [number, number])];
         let frame = 0, lastMap = 0, last = 0, lastPing = '', alive = true;
         const animate = (now: number) => {
             if (!alive) return;
@@ -357,6 +376,9 @@ export function MuseumExperience({ paused = false }: Props) {
             displays.forEach(d => d.update(t, reducedMotion ? 1 : dt));
             holos.forEach(h => h.update(reducedMotion ? 0 : t));
             crowd.update(dt, t, camera.position);
+            const statueDist = Math.hypot(camera.position.x - SPIN_STATUE.x, camera.position.z - SPIN_STATUE.z);
+            statue.update(reducedMotion ? 0 : t, reducedMotion ? 0 : dt, Math.max(0, Math.min(1, 1 - (statueDist - 1.6) / 3)));
+            setNearSpin(statueDist < SPIN_STATUE.reach);
             // Once 2046 is found the portal wakes up and the rift starts to pulse.
             const open = Boolean(discoveredRef.current[FINALE_ID]);
             if (open) {
@@ -393,7 +415,7 @@ export function MuseumExperience({ paused = false }: Props) {
         return () => {
             alive = false; cancelAnimationFrame(frame); observer.disconnect();
             canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onUp);
-            composer.dispose(); crowd.dispose(); holos.forEach(h => h.dispose()); envTexture.dispose(); pmrem.dispose(); dust.geometry.dispose(); (dust.material as THREE.Material).dispose();
+            composer.dispose(); crowd.dispose(); statue.dispose(); holos.forEach(h => h.dispose()); envTexture.dispose(); pmrem.dispose(); dust.geometry.dispose(); (dust.material as THREE.Material).dispose();
             renderer.dispose();
             displays.forEach(d => d.dispose()); kit.poolTexture.dispose();
             scene.traverse(obj => { if (obj instanceof THREE.Points && obj !== dust) { obj.geometry.dispose(); (obj.material as THREE.Material).dispose(); } });
@@ -421,13 +443,14 @@ export function MuseumExperience({ paused = false }: Props) {
                 const exhibit = exhibitsRef.current.find(item => item.id === nearby);
                 if (exhibit) openExhibit(exhibit);
             }
+            else if ((event.key === 'Enter' || event.key.toLowerCase() === 'f') && nearSpin && !nearby && !overlayOpen && !revealing) openSpin();
             if (event.key === 'Escape' && selected) closeCard();
         };
         const up = (event: KeyboardEvent) => keys.current.delete(event.key);
         const blur = () => keys.current.clear();
         window.addEventListener('keydown', down, { passive: false }); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
         return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); };
-    }, [nearby, selected, overlayOpen, revealing, openExhibit, closeCard, soundOn]);
+    }, [nearby, nearSpin, selected, overlayOpen, revealing, openExhibit, openSpin, closeCard, soundOn]);
 
     const hold = (key: string, pressed: boolean) => { if (pressed) { keys.current.add(key); if (soundOn) resumeMusic(); } else keys.current.delete(key); };
     const nearestExhibit = nearby ? TIMELINE_EVENTS.find(item => item.id === nearby) : null;
@@ -443,9 +466,10 @@ export function MuseumExperience({ paused = false }: Props) {
         <div className="museum-hud">
             <div className="museum-brand"><span>◈</span><div>{s.museum.brand}<small>{s.museum.visitor(traveller.toUpperCase() || s.museum.unknown)} · {s.museum.collection}</small></div></div>
             <button className={`museum-sound${soundOn ? " is-on" : ""}`} onClick={toggleSound} aria-pressed={soundOn} aria-label={s.museum.soundAria}>{soundOn ? s.museum.soundOn : s.museum.soundOff}</button>
+            <Link className="museum-spin" to="/spin" aria-label={s.spin.hudAria}>{s.spin.hud}</Link>
             <Link className="museum-score" to="/profile" aria-label={s.museum.scoreAria(score.toLocaleString())}>
                 <span>{s.museum.score}</span><strong>{score.toLocaleString()}</strong>
-                <small>{String(found).padStart(2, '0')} / {TIMELINE_EVENTS.length} DISCOVERED · PROFILE ↗</small>
+                <small>{String(found).padStart(2, '0')} / {TIMELINE_EVENTS.length} {s.museum.discoveredProfile}</small>
             </Link>
         </div>
         <aside className="museum-map" aria-label={s.museum.mapAria}>
@@ -454,6 +478,7 @@ export function MuseumExperience({ paused = false }: Props) {
                 <div className="map-room map-past"><span>{s.museum.mapRooms.past}</span><small>2006 — 2014</small></div>
                 <div className="map-room map-center"><span>{s.museum.mapRooms.center}</span><small>2016 — 2024</small></div>
                 <div className="map-room map-future"><span>{s.museum.mapRooms.future}</span><small>2026 — 2046</small></div>
+                <Link className="map-spin" to="/spin" style={toMap(SPIN_STATUE.x, SPIN_STATUE.z)} title={s.spin.title} aria-label={s.spin.hudAria}>⟲</Link>
                 <i className="map-player" style={{ ...toMap(position.x, position.z), transform: `translate(-50%, -50%) rotate(${Math.PI + position.heading}rad)` }}><b>▲</b></i>
                 {TIMELINE_EVENTS.map((event, index) => <i key={event.id} className={`map-exhibit is-${rarityOf(event)}${isMilestone(event.id) ? ' is-milestone' : ''}${discovered[event.id] ? ' is-found' : ''}`} style={toMap(ANCHORS[index][0], ANCHORS[index][1])} title={`${String(index + 1).padStart(2, '0')} · ${yearText(event)} · ${event.title}`} aria-label={`Map marker ${index + 1}, ${event.title}`}>{String(index + 1).padStart(2, '0')}</i>)}
             </div>
@@ -463,6 +488,7 @@ export function MuseumExperience({ paused = false }: Props) {
         <div className="museum-pad" aria-label={s.museum.touchAria}>{[['ArrowUp', '↑'], ['ArrowLeft', '←'], ['ArrowDown', '↓'], ['ArrowRight', '→']].map(([key, glyph]) => <button key={key} aria-label={key} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); hold(key, true); }} onPointerUp={() => hold(key, false)} onPointerCancel={() => hold(key, false)}>{glyph}</button>)}</div>
         {hunt && <div className="hunt-timer" role="timer" aria-live="off"><span>⟁ {s.museum.rift}</span><strong>{Math.max(0, Math.ceil((hunt.endsAt - now) / 1000))}s</strong><small>{s.museum.findAny(s.categoriesInline[hunt.challenge.category])}</small></div>}
         {talker && !overlayOpen && <div className={`npc-bubble npc-${talker.npc.id}`} aria-live="polite"><b>{talker.npc.name}</b><small>{talkerText!.role}</small><p>{talkerText!.line}</p></div>}
+        {nearSpin && !nearby && !overlayOpen && !revealing && <button className="inspect-prompt spin-prompt" onClick={openSpin}>{s.spin.statuePrompt} <b>↵</b></button>}
         {nearby && !overlayOpen && !revealing && <button className={`inspect-prompt era-${eraOf(nearestExhibit!).id}`} onClick={interact}>{discovered[nearby] ? s.museum.view : `${s.museum.discover[eraOf(nearestExhibit!).id]} · +100`} <b>↵</b></button>}
         {selected && <AchievementCard key={selected.event.id + selected.mode} event={selected.event} mode={selected.mode} pointsGained={selected.gained}
             inJournal={journal.includes(selected.event.id)} onJournal={() => addToJournal(selected.event.id)} onClose={closeCard} />}

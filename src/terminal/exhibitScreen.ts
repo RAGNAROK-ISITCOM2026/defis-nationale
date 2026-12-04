@@ -45,8 +45,22 @@ function header(event: TimelineEvent, lang: Lang): string[] {
     return Array.from({ length: rows }, (_, i) => `${paintArt(padEnd(art[i] ?? '', ART_WIDTH))}   ${side[i] ?? ''}`);
 }
 
+/**
+ * Doc Agent links to the real app, labelled "Try Doc Agent" as on the web card
+ * (AchievementCard checks the same id). Its login link is 91 columns wide, so
+ * curl gets the page it redirects to: /workspace answers 302 to that same login.
+ */
+function appLines(event: TimelineEvent, lang: Lang): string[] | null {
+    if (event.id !== 'doc-agent' || !event.source) return null;
+    const target = new URL(event.source).searchParams.get('redirect_uri') ?? event.source;
+    const label = WEB[lang].card.openApp.replace(/\s*↗$/, '');
+    return [`  ${tone.faint(TEXT[lang].exhibit.source)}  ${tone.cyan(label)} ${tone.link(target)}`];
+}
+
 function sourceLines(event: TimelineEvent, lang: Lang): string[] {
     const t = TEXT[lang].exhibit;
+    const app = appLines(event, lang);
+    if (app) return app;
     if (!event.source) return [`  ${tone.faint(t.source)}  ${tone.cyan(t.curators)}`];
     const [first, ...rest] = wrap(event.source, 68);
     const links = [`  ${tone.faint(t.source)}  ${tone.link(first)}`, ...rest.map(part => `          ${tone.link(part)}`)];

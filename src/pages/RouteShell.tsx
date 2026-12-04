@@ -19,7 +19,7 @@ export function RouteShell({ route, title, children }: { route: string; title: s
                 <header className="profile-head">
                     <Link to="/" className="profile-back">{s.routes.back}</Link>
                     <nav className="route-nav" aria-label={s.routes.navAria}>
-                        <Link to="/timeline">/timeline</Link><Link to="/journal">/journal</Link><Link to="/capsule/2046">/capsule/2046</Link><Link to="/profile">/profile</Link>
+                        <Link to="/timeline">/timeline</Link><Link to="/journal">/journal</Link><Link to="/capsule/2046">/capsule/2046</Link><Link to="/spin">/spin</Link><Link to="/profile">/profile</Link>
                     </nav>
                     <LanguageSwitch />
                     <span className="profile-route">{route}</span>

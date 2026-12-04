@@ -27,8 +27,11 @@
 
 @media (max-width: 700px) {
     .lang-switch button { min-width: 30px; padding: 4px 7px; font-size: 9px; letter-spacing: .1em; }
+    .route-card-stage > .lang-switch { top: 6px; right: 10px; }
 }
 
 /* Keep the top bar on one line now that it also holds the language toggle (French labels run longer). */
-.topbar-status, .profile-chip, .wordmark-copy, .wordmark-copy small { white-space: nowrap; }
+.topbar-status, .profile-chip { white-space: nowrap; }
+@media (min-width: 761px) { .wordmark-copy, .wordmark-copy small { white-space: nowrap; } }
+@media (max-width: 420px) { .topbar .wordmark-copy small { display: none; } }
 @media (max-width: 1020px) { .topbar-right .topbar-status { display: none; } }

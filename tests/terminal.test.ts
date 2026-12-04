@@ -424,3 +424,9 @@ test('the 2046 finale tells the museum’s ending and the crew’s count', async
     assert.match(down, /L’archive a trouvé une porte/);
     assert.doesNotMatch(down.slice(down.indexOf('SIGNAL VENU')), /accomplissements retrouvés/);
 });
+
+test('Doc Agent links to the app on one copyable line, as the web card does', async () => {
+    const fr = stripAnsi(await (await get('/exhibit/doc-agent')).text());
+    assert.match(fr, /SOURCE  Essayer Doc Agent https:\/\/docagent\.buildcom\.tn\/workspace\n/);
+    assert.match(stripAnsi(await (await get(en('/exhibit/doc-agent'))).text()), /SOURCE  Try Doc Agent https:\/\/docagent\.buildcom\.tn\/workspace\n/);
+});

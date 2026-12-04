@@ -68,7 +68,9 @@ export function AchievementCard({ event: original, mode, pointsGained = 0, inJou
                     </section>
                     <footer className="ach-footer">
                         <span className="ach-category">{s.categories[event.category]} · {event.kind === 'imagined' ? s.card.imagined : s.card.documented}</span>
-                        {event.source && <a href={event.source} target="_blank" rel="noreferrer" title={event.kind === 'imagined' ? s.card.learnMoreTitle : s.card.readSourceTitle}>{event.kind === 'imagined' ? s.card.learnMore : s.card.readSource}</a>}
+                        {event.source && (event.id === 'doc-agent'
+                            ? <a href={event.source} target="_blank" rel="noreferrer" title={s.card.openAppTitle}>{s.card.openApp}</a>
+                            : <a href={event.source} target="_blank" rel="noreferrer" title={event.kind === 'imagined' ? s.card.learnMoreTitle : s.card.readSourceTitle}>{event.kind === 'imagined' ? s.card.learnMore : s.card.readSource}</a>)}
                         <button className="ach-journal" disabled={inJournal} onClick={onJournal}>{inJournal ? s.card.inJournal : s.card.addJournal}</button>
                     </footer>
                     <small className="ach-help">{s.card.help}</small>
