@@ -1,0 +1,170 @@
+/* Lucky Time Spin — uses the museum's neon palette (cyan #62e3ff, violet #b98cff, amber #ffb347). */
+.spin-stage { position: relative; display: grid; gap: 18px; }
+
+/* ---------- Machine: copy + wheel ---------- */
+.spin-machine { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(300px, 470px); align-items: center; gap: 28px; overflow: hidden; }
+.spin-machine::before { content: ''; position: absolute; inset: -40% -10% auto auto; width: 70%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #62e3ff1f, transparent 65%); pointer-events: none; }
+.spin-copy { position: relative; display: grid; gap: 12px; }
+.spin-copy h1 { margin: 0; color: #fff3df; font: 700 clamp(28px, 4vw, 42px)/1.05 'Orbitron', sans-serif; }
+.spin-copy h1 em { color: #62e3ff; font-style: normal; text-shadow: 0 0 18px #62e3ff88; }
+.spin-copy p { margin: 0; color: #c9bfe8; font: 15px/1.55 'DM Sans', sans-serif; }
+.spin-rules { color: #ffb347 !important; font: 10px/1.6 'DM Mono', monospace !important; letter-spacing: .1em; }
+.spin-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; font: 9px 'DM Mono', monospace; letter-spacing: .1em; color: #a99bd0; }
+.spin-legend li { display: flex; align-items: center; gap: 7px; }
+.spin-legend li::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: linear-gradient(135deg, #ffb347, #ff7b3a); box-shadow: 0 0 8px #ffb34788; }
+.spin-legend li.is-future::before { background: linear-gradient(135deg, #62e3ff, #b98cff); box-shadow: 0 0 8px #62e3ff88; }
+.spin-launch { width: 100%; max-width: 340px; margin-top: 6px; border: 0; border-radius: 10px; background: linear-gradient(90deg, #ff7b3a, #ffb347 55%, #ffd98a); color: #1a0c22; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; box-shadow: 0 0 24px #ff8a3d66, 0 8px 24px #0007; transition: transform .2s ease, box-shadow .2s ease, filter .2s ease; }
+.spin-launch:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 0 34px #ff8a3d99, 0 10px 26px #0008; }
+.spin-launch:disabled { cursor: wait; filter: saturate(.5) brightness(.8); }
+.spin-launch b { font-size: 18px; }
+.stage-spinning .spin-launch b { animation: spin-rotate 0.8s linear infinite; }
+
+/* ---------- The wheel ---------- */
+.spin-wheel-wrap { position: relative; display: grid; place-items: center; }
+.spin-wheel { width: min(100%, 470px); height: auto; overflow: visible; filter: drop-shadow(0 0 30px #62e3ff33); }
+.spin-halo { fill: none; stroke: #62e3ff33; stroke-width: 14; filter: blur(6px); animation: spin-pulse 3s ease-in-out infinite; }
+.spin-rim { fill: #07061a; stroke: #b98cff88; stroke-width: 2; }
+.spin-rotor { transition-property: transform; transition-timing-function: cubic-bezier(.12, .72, .06, 1); will-change: transform; }
+.spin-seg path { stroke: #07061a; stroke-width: 1; transition: filter .4s ease; }
+.spin-seg.is-past path { fill: #3a2417; }
+.spin-seg.is-past.is-odd path { fill: #4a2d18; }
+.spin-seg.is-future path { fill: #10294a; }
+.spin-seg.is-future.is-odd path { fill: #1a1e55; }
+.spin-seg text { fill: #ffd9a8; font: 600 11.5px 'DM Mono', monospace; letter-spacing: .04em; pointer-events: none; }
+.spin-seg.is-future text { fill: #bff5ff; }
+.spin-bulb { fill: #ffb347; opacity: .75; }
+.spin-seg.is-future .spin-bulb { fill: #62e3ff; }
+.stage-spinning .spin-bulb { animation: spin-blink .5s steps(2) infinite; }
+.spin-seg.is-picked path { fill: #ffb347; filter: drop-shadow(0 0 10px #ffb347); }
+.spin-seg.is-future.is-picked path { fill: #62e3ff; filter: drop-shadow(0 0 10px #62e3ff); }
+.spin-seg.is-picked text { fill: #07061a; font-weight: 700; }
+.spin-inner-ring { fill: none; stroke: #62e3ff55; stroke-width: 1.5; stroke-dasharray: 3 6; animation: spin-rotate 30s linear infinite; transform-origin: 0 0; }
+.stage-spinning .spin-inner-ring { animation-duration: 2s; }
+.spin-hub { stroke: #b98cff99; stroke-width: 2; }
+.spin-hub-year { fill: #fff3df; font: 700 34px 'Orbitron', sans-serif; text-shadow: 0 0 12px #62e3ff; }
+.spin-hub-range { fill: #a99bd0; font: 9px 'DM Mono', monospace; letter-spacing: .14em; }
+.spin-pointer { fill: #ff7b3a; stroke: #ffd98a; stroke-width: 2; }
+
+/* ---------- "TIME SELECTED" announcement ---------- */
+.spin-announce { position: fixed; z-index: 70; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; background: radial-gradient(circle at 50% 50%, #1d134299, #05040ef2 70%); animation: spin-fade-in .35s ease-out both; text-align: center; }
+.spin-announce-label { color: #a99bd0; font: 12px 'DM Mono', monospace; letter-spacing: .4em; animation: spin-rise .6s .1s ease-out both; }
+.spin-announce strong { color: #ffb347; font: 700 clamp(72px, 16vw, 160px)/1 'Orbitron', sans-serif; text-shadow: 0 0 30px #ff8a3d, 0 0 80px #ff8a3d88; animation: spin-zoom .9s cubic-bezier(.2, .9, .2, 1.2) both; }
+.spin-announce.is-future strong { color: #62e3ff; text-shadow: 0 0 30px #62e3ff, 0 0 80px #b98cff88; }
+.spin-announce small { color: #c9bfe8; font: 13px 'DM Sans', sans-serif; animation: spin-rise .6s .5s ease-out both; }
+.spin-announce-ring { position: absolute; width: min(70vw, 520px); aspect-ratio: 1; border: 1px solid #62e3ff55; border-radius: 50%; animation: spin-ring 1.6s ease-out infinite; pointer-events: none; }
+
+/* ---------- Quiz ---------- */
+.spin-quiz { display: grid; gap: 12px; animation: spin-warp .7s cubic-bezier(.2, .8, .2, 1) both; }
+.spin-quiz-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px; }
+.spin-quiz-year { color: #ffb347; font: 700 44px/1 'Orbitron', sans-serif; text-shadow: 0 0 18px #ff8a3d88; }
+.spin-quiz.is-future .spin-quiz-year { color: #62e3ff; text-shadow: 0 0 18px #62e3ff88; }
+.spin-quiz-count { color: #a99bd0; font: 10px 'DM Mono', monospace; letter-spacing: .18em; }
+.spin-quiz-score { margin-left: auto; padding: 7px 12px; border: 1px solid #ffb34766; border-radius: 999px; background: #0b0820b3; color: #fff3df; font: 10px 'DM Mono', monospace; letter-spacing: .12em; }
+.spin-quiz-score b { color: #ffb347; font-size: 14px; }
+.spin-kind { margin: 0; padding: 8px 12px; border-left: 3px solid #ffb347; border-radius: 6px; background: #ffb34714; color: #ffd9a8; font: 10px/1.5 'DM Mono', monospace; letter-spacing: .06em; }
+.spin-kind.is-future { border-color: #62e3ff; background: #62e3ff12; color: #bff5ff; }
+.spin-progress { display: flex; gap: 6px; }
+.spin-progress i { flex: 1; height: 4px; border-radius: 4px; background: #ffffff14; }
+.spin-progress i.is-done { background: #b98cff; }
+.spin-progress i.is-now { background: linear-gradient(90deg, #62e3ff, #b98cff); box-shadow: 0 0 8px #62e3ff; }
+.spin-question-card { position: relative; display: grid; gap: 14px; padding: 22px 24px; border: 1px solid #62e3ff40; border-radius: 16px; background: linear-gradient(160deg, #1d1342e6, #0c0920f2); box-shadow: 0 0 40px #7b4dff26, 0 20px 60px #0007; animation: spin-rise .45s ease-out both; }
+.spin-tag { justify-self: start; padding: 4px 9px; border-radius: 999px; font: 8px 'DM Mono', monospace; letter-spacing: .16em; }
+.spin-tag.is-real { border: 1px solid #7dffb088; color: #7dffb0; }
+.spin-tag.is-scenario { border: 1px solid #b98cff88; color: #d7c4ff; }
+.spin-question-card h2 { margin: 0; color: #fff3df; font: 600 clamp(18px, 2.4vw, 23px)/1.35 'DM Sans', sans-serif; }
+.spin-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.spin-answer { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 14px; border: 1px solid #a99bd044; border-radius: 12px; background: #0b0820cc; color: #e9e2ff; font: 14px/1.35 'DM Sans', sans-serif; text-align: left; cursor: pointer; transition: border-color .2s ease, background .2s ease, transform .2s ease, box-shadow .2s ease; }
+.spin-answer:hover:not(:disabled) { border-color: #62e3ff; transform: translateY(-1px); }
+.spin-answer:focus-visible { outline: 2px solid #62e3ff; outline-offset: 2px; }
+.spin-answer-key { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border: 1px solid #a99bd066; border-radius: 7px; color: #a99bd0; font: 600 11px 'DM Mono', monospace; }
+.spin-answer.is-picked { border-color: #62e3ff; background: #62e3ff1a; box-shadow: 0 0 16px #62e3ff44; }
+.spin-answer.is-picked .spin-answer-key { border-color: #62e3ff; background: #62e3ff; color: #07061a; }
+.spin-answer.is-right { border-color: #7dffb0; background: #7dffb01f; color: #eafff2; box-shadow: 0 0 16px #7dffb044; }
+.spin-answer.is-right .spin-answer-key { border-color: #7dffb0; background: #7dffb0; color: #07061a; }
+.spin-answer.is-wrong { border-color: #ff6a8a; background: #ff6a8a1f; animation: spin-shake .4s ease; }
+.spin-answer.is-wrong .spin-answer-key { border-color: #ff6a8a; background: #ff6a8a; color: #07061a; }
+.spin-answer.is-dim { opacity: .45; }
+.spin-answer:disabled { cursor: default; }
+.spin-verdict { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; animation: spin-rise .35s ease-out both; }
+.spin-verdict.is-right { border: 1px solid #7dffb066; background: #7dffb012; }
+.spin-verdict.is-wrong { border: 1px solid #ff6a8a66; background: #ff6a8a12; }
+.spin-verdict strong { font: 700 13px 'Orbitron', sans-serif; letter-spacing: .04em; }
+.spin-verdict.is-right strong { color: #7dffb0; }
+.spin-verdict.is-wrong strong { color: #ff8aa3; }
+.spin-rightwas { color: #c9bfe8; font: 13px 'DM Sans', sans-serif; }
+.spin-rightwas b { color: #7dffb0; }
+.spin-verdict p { margin: 0; color: #d8d0f0; font: 14px/1.55 'DM Sans', sans-serif; }
+.spin-actions { display: flex; justify-content: flex-end; }
+.spin-primary { padding: 12px 20px; border: 0; border-radius: 10px; background: linear-gradient(90deg, #62e3ff, #b98cff); color: #07061a; font: 700 12px 'DM Sans', sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; box-shadow: 0 0 20px #62e3ff55; transition: transform .2s ease, filter .2s ease; }
+.spin-primary:hover:not(:disabled) { transform: translateY(-1px); }
+.spin-primary:disabled { cursor: not-allowed; filter: grayscale(.8) brightness(.6); box-shadow: none; }
+
+/* ---------- Results ---------- */
+.spin-results { display: grid; gap: 12px; animation: spin-warp .7s cubic-bezier(.2, .8, .2, 1) both; }
+.spin-results h1 { margin: 0; color: #ffb347; font: 700 clamp(26px, 4vw, 40px)/1.1 'Orbitron', sans-serif; text-shadow: 0 0 22px #ff8a3d88; }
+.spin-results.is-future h1 { color: #62e3ff; text-shadow: 0 0 22px #62e3ff88; }
+.spin-rank-note { margin: 0; color: #c9bfe8; font: 15px 'DM Sans', sans-serif; }
+.spin-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.spin-stats div { display: grid; gap: 4px; padding: 14px; border: 1px solid #a99bd033; border-radius: 12px; background: #0b0820b3; }
+.spin-stats span { color: #a99bd0; font: 8px 'DM Mono', monospace; letter-spacing: .18em; }
+.spin-stats strong { color: #fff3df; font: 700 28px 'Orbitron', sans-serif; }
+.spin-stats strong i { color: #a99bd0; font-size: 14px; font-style: normal; }
+.spin-results h2 { margin: 6px 0 0; color: #fff3df; font: 600 15px 'DM Sans', sans-serif; }
+.spin-about { margin: 0; color: #d8d0f0; font: 15px/1.6 'DM Sans', sans-serif; }
+.spin-exhibits { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; }
+.spin-exhibits > span { color: #8f86b3; font: 10px 'DM Mono', monospace; letter-spacing: .14em; text-transform: uppercase; }
+.spin-exhibits a { display: inline-flex; gap: 6px; align-items: baseline; padding: 5px 10px; border: 1px solid rgba(255, 200, 120, .32); border-radius: 999px; background: rgba(255, 180, 90, .07); color: #ffe2b8; font: 12px/1.3 'DM Sans', sans-serif; text-decoration: none; transition: border-color .2s, background .2s; }
+.spin-exhibits a b { color: #ffb45a; font: 600 10px 'DM Mono', monospace; }
+.is-future .spin-exhibits a { border-color: rgba(110, 220, 255, .32); background: rgba(80, 200, 255, .07); color: #cdf3ff; }
+.is-future .spin-exhibits a b { color: #6fe3ff; }
+.spin-exhibits a:hover, .spin-exhibits a:focus-visible { border-color: currentColor; background: rgba(255, 255, 255, .08); }
+.spin-award { margin: 0; color: #7dffb0; font: 10px 'DM Mono', monospace; letter-spacing: .08em; }
+.spin-award:empty { display: none; }
+.spin-result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 4px; }
+.spin-result-actions .spin-launch { margin: 0; }
+.spin-secondary { padding: 14px 18px; border: 1px solid #62e3ff66; border-radius: 10px; color: #62e3ff; font: 600 12px 'DM Sans', sans-serif; letter-spacing: .06em; text-decoration: none; text-transform: uppercase; }
+.spin-secondary:hover { background: #62e3ff14; box-shadow: 0 0 16px #62e3ff44; }
+
+/* ---------- Museum HUD entry ---------- */
+.museum-spin { pointer-events: auto; align-self: start; margin-right: 10px; padding: 8px 11px; border: 1px solid #ffb34766; border-radius: 10px; background: #0b0820cc; color: #ffb347; font: 8px 'DM Mono', monospace; letter-spacing: .14em; text-decoration: none; box-shadow: 0 0 14px #ff8a3d33; transition: box-shadow .2s ease, color .2s ease; }
+.museum-spin:hover { color: #ffd98a; box-shadow: 0 0 22px #ff8a3d77; }
+
+/* ---------- Animations ---------- */
+@keyframes spin-rotate { to { transform: rotate(360deg); } }
+@keyframes spin-pulse { 50% { stroke: #b98cff55; } }
+@keyframes spin-blink { 50% { opacity: .2; } }
+@keyframes spin-fade-in { from { opacity: 0; } }
+@keyframes spin-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes spin-zoom { 0% { opacity: 0; transform: scale(2.4); filter: blur(12px); } 60% { opacity: 1; filter: blur(0); } 100% { transform: scale(1); } }
+@keyframes spin-ring { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
+@keyframes spin-warp { from { opacity: 0; transform: perspective(900px) translateZ(-160px) rotateX(8deg); filter: blur(6px); } }
+@keyframes spin-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) {
+    .spin-quiz, .spin-results, .spin-question-card, .spin-verdict, .spin-announce, .spin-announce * { animation: none !important; }
+    .spin-inner-ring, .spin-halo, .spin-bulb { animation: none !important; }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 860px) {
+    .spin-machine { grid-template-columns: 1fr; }
+    .spin-wheel-wrap { order: -1; }
+    .spin-wheel { width: min(100%, 400px); }
+}
+@media (max-width: 560px) {
+    .spin-machine, .spin-question-card { padding: 18px 16px; }
+    .spin-answers { grid-template-columns: 1fr; }
+    .spin-answer { min-height: 50px; font-size: 13.5px; }
+    .spin-quiz-year { font-size: 34px; }
+    .spin-quiz-score { margin-left: 0; }
+    .spin-stats strong { font-size: 22px; }
+    .spin-launch { max-width: none; }
+    .spin-result-actions > * { flex: 1 1 100%; text-align: center; }
+}
+
+/* The Lucky Time Spin monument in the museum: map marker and walk-up prompt. */
+.map-spin { position: absolute; z-index: 3; display: grid; place-items: center; width: 17px; height: 17px; border: 1px solid #ffb347; border-radius: 50%; background: radial-gradient(circle, #3b2a7a, #120c2e); color: #ffd98a; box-shadow: 0 0 10px #ff8a3d99, inset 0 0 6px #62e3ff66; font: 11px/1 'DM Mono', monospace; text-decoration: none; transform: translate(-50%, -50%); pointer-events: auto; animation: map-spin-pulse 2.4s ease-in-out infinite; }
+.map-spin:hover { color: #fff; box-shadow: 0 0 16px #ff8a3d; }
+@keyframes map-spin-pulse { 50% { box-shadow: 0 0 16px #ff8a3dcc, inset 0 0 8px #62e3ffaa; } }
+.inspect-prompt.spin-prompt { border-color: #ffb347; background: linear-gradient(90deg, #2a1606ee, #062636ee); color: #ffe3b8; font: 12px 'DM Mono', monospace; letter-spacing: .1em; text-shadow: 0 0 8px #ff9a4a88; box-shadow: 0 0 18px #ff8a3d44, 0 0 18px #62e3ff33; }
+.inspect-prompt.spin-prompt b { color: #8ff0ff; }
+@media (prefers-reduced-motion: reduce) { .map-spin { animation: none; } }
