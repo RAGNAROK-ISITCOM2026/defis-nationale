@@ -204,3 +204,79 @@ test('the home hero is pixel art in colour and left out with ?plain', async () =
     assert.ok(heroRows.every(line => line.endsWith('\x1b[0m')), 'each hero row resets its colours');
     assert.doesNotMatch(await (await get('/?plain')).text(), /▀{10}/);
 });
+
+/** Runs a request with a sleep that only adds up the animation time, and returns the text with that total. */
+async function timed(request: Request, store: JournalStore): Promise<{ text: string; animationMs: number }> {
+    let animationMs = 0;
+    const response = await routeTerminal(request, store, async ms => { animationMs += ms; });
+    return { text: await response.text(), animationMs };
+}
+
+const curlGet = (path: string) => new Request(SITE + path, { headers: CURL_HEADERS });
+const curlPost = (path: string, body: string) => new Request(SITE + path, {
+    method: 'POST', body, headers: { ...CURL_HEADERS, 'content-type': 'application/x-www-form-urlencoded' },
+});
+
+test('the new animations stay short; the home screen stays instant', async () => {
+    const challenge = capsuleChallenge(2046);
+    assert.ok(challenge);
+    const wrong = challenge.options.findIndex(option => option !== challenge.answer) + 1;
+    const budgets: [Request, number][] = [
+        [curlGet('/'), 0],
+        [curlGet('/exhibit/higgs'), 2000],
+        [curlGet('/timeline'), 2000],
+        [curlPost('/journal', 'id=higgs'), 2000],
+        [curlPost('/capsule/2046', `answer=${encodeURIComponent(challenge.answer)}`), 2000],
+        [curlPost('/capsule/2046', `answer=${wrong}`), 2000],
+    ];
+    for (const [request, budget] of budgets) {
+        const { animationMs } = await timed(request, createMemoryStore());
+        const label = `${request.method} ${new URL(request.url).pathname}`;
+        assert.ok(animationMs <= budget, `${label} animates for ${animationMs} ms, over ${budget}`);
+        if (budget) assert.ok(animationMs > 0, `${label} should animate`);
+    }
+});
+
+test('animations only append lines, so a recorded copy reads cleanly', async () => {
+    const challenge = capsuleChallenge(2046);
+    assert.ok(challenge);
+    const requests = [
+        ...SCREENS.map(curlGet),
+        curlPost('/journal', 'id=higgs'),
+        curlPost('/capsule/2046', `answer=${encodeURIComponent(challenge.answer)}`),
+        curlPost('/capsule/2046', 'answer=1'),
+    ];
+    for (const request of requests) {
+        const { text } = await timed(request, createMemoryStore());
+        // Only colour codes (ending in m) are allowed: no cursor moves, clears or carriage returns.
+        assert.doesNotMatch(text, /\x1b\[[0-9;?]*[A-Za-ln-z]|\r/, new URL(request.url).pathname);
+        const tooWide = text.split('\n').filter(line => visibleWidth(line) > SCREEN_WIDTH);
+        assert.deepEqual(tooWide.map(stripAnsi), [], `${request.method} ${new URL(request.url).pathname}`);
+    }
+});
+
+test('a collection is verified, then stamped; an exhibit is retrieved before it opens', async () => {
+    const collect = stripAnsi((await timed(curlPost('/journal', 'id=higgs'), createMemoryStore())).text);
+    assert.ok(collect.indexOf('inking the archive stamp') < collect.indexOf('ARCHIVED'), 'the log comes before the stamp');
+    const exhibit = stripAnsi((await timed(curlGet('/exhibit/higgs'), createMemoryStore())).text);
+    assert.match(exhibit, /decrypting record 2012\/HIGGS ·+ ok/);
+    assert.ok(exhibit.indexOf('projecting the hologram') < exhibit.indexOf('ERA EARLY DIGITAL AGE'));
+});
+
+test('fireworks greet a correct answer, static a wrong one, and 2046 clears from noise', async () => {
+    const challenge = capsuleChallenge(2046);
+    assert.ok(challenge);
+    const wrong = challenge.options.findIndex(option => option !== challenge.answer) + 1;
+    const right = stripAnsi((await timed(curlPost('/capsule/2046', `answer=${encodeURIComponent(challenge.answer)}`), createMemoryStore())).text);
+    assert.ok(right.indexOf('✺') < right.indexOf('CORRECT'), 'fireworks come before the verdict');
+    assert.doesNotMatch(right, /[▓▒▚▞╳]/);
+    const missed = stripAnsi((await timed(curlPost('/capsule/2046', `answer=${wrong}`), createMemoryStore())).text);
+    assert.doesNotMatch(missed, /✺/);
+    assert.match(missed, /[▓▒░▚▞█╳]/);
+    const finale = stripAnsi((await timed(curlGet('/capsule/2046'), createMemoryStore())).text);
+    // The tunnel already draws with ░, so look only between the challenge and the finale band.
+    const beforeBand = finale.slice(finale.indexOf('CAPSULE CHALLENGE'), finale.indexOf('SIGNAL FROM ANOTHER DIMENSION'));
+    assert.match(beforeBand, /[▓▒▚▞╳]/, 'noise before the signal clears');
+    const middle = stripAnsi((await timed(curlGet('/capsule/2035'), createMemoryStore())).text);
+    assert.doesNotMatch(middle.slice(middle.indexOf('CAPSULE CHALLENGE')), /[▓▒▚▞╳]/, 'only 2046 receives the signal');
+});

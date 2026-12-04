@@ -244,12 +244,12 @@ what the crew has recovered.
 | Command | Screen | File |
 |---|---|---|
 | `curl SITE` or `/help` | Home: gold title band, a pixel-art hero (a time portal over the Paris skyline at dusk) with its violet caption band, block-letter logo, `¹MISSION` (the purpose in exactly three lines, as the brief asks), then straight into the `²COMMANDS` table, with no other panel between them so nothing else reads as part of the purpose. Does not read the journal, so the elimination route never waits on Redis | `src/terminal/screens.ts` |
-| `curl SITE/timeline` | `¹THE LIVING TIMELINE`: axis 2006 → 2046 with a braille sparkline of journal counts above it and "N / 36 achievements recovered by the crew"; then one room per era (Early Digital Age, The Connected Present, Future Projection) with rarity pips (◆ filled, ◇ empty) and a ★ column; the 2026 "you are here" row closes the Connected Present | `src/terminal/screens.ts` |
-| `curl SITE/exhibit/higgs` or `/exhibit/2012` | One exhibit: ASCII art for its category, era, big year, rarity with its note, gallery, text, source, crew stars (★ collected, ☆ empty), prev/next (the timeline at either end) | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` |
+| `curl SITE/timeline` | Streamed: the axis panel draws slowly, then the rooms cascade in like a departures board (about 1.4 s). `¹THE LIVING TIMELINE`: axis 2006 → 2046 with a braille sparkline of journal counts above it and "N / 36 achievements recovered by the crew"; then one room per era (Early Digital Age, The Connected Present, Future Projection) with rarity pips (◆ filled, ◇ empty) and a ★ column; the 2026 "you are here" row closes the Connected Present | `src/terminal/screens.ts` |
+| `curl SITE/exhibit/higgs` or `/exhibit/2012` | Streamed: a three-step retrieval log ("decrypting record 2012/HIGGS ··· ok"), then the hologram card scanned in row by row (about 1.5 s). One exhibit: ASCII art for its category, era, big year, rarity with its note, gallery, text, source, crew stars (★ collected, ☆ empty), prev/next (the timeline at either end) | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` |
 | `curl SITE/journal` | The crew's shared journal: `¹PROGRESS` and `²BY WING` panels, `³COLLECTED` table with gradient bars, `⁴STILL IN THE ARCHIVE` | `src/terminal/journalScreen.ts` |
-| `curl -d "id=higgs" SITE/journal` | Same journal, topped by a red "ARCHIVED" stamp; the collected row is highlighted with `+1` | `src/terminal/journalScreen.ts` |
-| `curl SITE/capsule/2046` | Time-jump animation, the era and the exhibit you land on, then `¹RECORDS` (that year's, or the two nearest), `²CAPSULE CHALLENGE` with numbered choices and how often the crew solved it; at 2046, the "TO BE CONTINUED · Chapter II · The Multiverse" finale | `src/terminal/capsule.ts` |
-| `curl -d "answer=4" SITE/capsule/2046` | The verdict, every choice marked ✓/✕; a correct answer is saved to the shared crew record. The answer may be the number or the text; anything else is a 400 | `src/terminal/capsule.ts` |
+| `curl -d "id=higgs" SITE/journal` | Streamed, only after the store saved it: "verifying exhibit" and "inking the archive stamp" log lines, the red "ARCHIVED" stamp coming down line by line, then the same journal (about 1.7 s); the collected row is highlighted with `+1` | `src/terminal/journalScreen.ts` |
+| `curl SITE/capsule/2046` | Time-jump animation, the era and the exhibit you land on, then `¹RECORDS` (that year's, or the two nearest), `²CAPSULE CHALLENGE` with numbered choices and how often the crew solved it; at 2046, an "INCOMING SIGNAL" that clears from noise over three lines, then the "TO BE CONTINUED · Chapter II · The Multiverse" finale | `src/terminal/capsule.ts` |
+| `curl -d "answer=4" SITE/capsule/2046` | Three fireworks burst over a correct answer, a short "SIGNAL LOST" static over a wrong one, then the verdict, every choice marked ✓/✕; a correct answer is saved to the shared crew record. The answer may be the number or the text; anything else is a 400 | `src/terminal/capsule.ts` |
 | `curl SITE/profile` | The crew's profile: `¹TRAVELLER` rank, `²TOTAL SCORE` with progress to the next rank, `³STATS`, `⁴FIELDS OF DISCOVERY` bars, `⁵HOW TO EARN POINTS` | `src/terminal/profileScreen.ts` |
 | any other path | 404 with the command list | `src/terminal/screens.ts` |
 
@@ -304,12 +304,37 @@ columns. No screen prints `<placeholders>`; examples are concrete
 
 ---
 
-## 4. The animation, and why it only appends
+## 4. The animations, and why they only append
 
-`src/terminal/capsule.ts` builds a list of frames (`{ line, delayMs }`).
-`router.ts` sends them as a **stream** (`ReadableStream`), waiting between
-lines. The longest jump takes about 4.5 s (a test enforces less than 7 s),
-well under the 10 s limit.
+Every animated screen is a list of frames (`{ line, delayMs }`, defined in
+`src/terminal/effects.ts`). `router.ts` sends them as a **stream**
+(`ReadableStream`), waiting between lines. Measured frame delays (network time
+comes on top):
+
+| Response | Animation | Delay |
+|---|---|---|
+| `/` | none: the elimination screen must never be slow | 0 s |
+| `/timeline` | axis drawn slowly, rooms cascade in | 1.4 s |
+| `/exhibit/<id>` | retrieval log, hologram scanned in row by row | 1.5 s |
+| `curl -d "id=…" /journal` | verify and ink log, the stamp comes down | 1.7 s |
+| `curl -d "answer=…" /capsule/<year>` | fireworks (correct) or static (wrong) | 1.1 s / 0.6 s |
+| `/capsule/2046` | the time jump below, then the signal clearing from noise | 5.6 s |
+
+Tests keep each of the new ones under 2 s and the capsule under 7 s, well
+inside the 10 s limit. Error responses (400, 404, 503) are never animated.
+
+`effects.ts` holds the shared effects: `logLine` (a boot-log step with a dotted
+leader), `glitchLine`/`signalLines` (seeded noise, so a recorded copy is
+identical on every run) and `fireworks` (three bursts drawn as one picture, so
+the recorded copy shows it whole). Each screen file splits its lines into
+parts (`exhibitParts`, `timelineParts`, `journalParts`, `answerBody`) and its
+`…Frames` function gives each part its own pace; the final text is the screen
+itself plus a few log lines.
+
+**Why not fill a bar in place on one line?** Measured: curl writing to a
+terminal holds a partial line until its newline arrives (a server sending
+`A`, `B`, `C\n` 0.6 s apart showed all three together after 1.2 s). So every
+frame is a whole line.
 
 The tunnel has one row per year jumped (at least 8, at most 24 rows). On a
 short jump several rows round to the same year: only the first shows it, the
@@ -471,7 +496,9 @@ other way round.
 | unknown id → 400 and no write; collecting by year works | clean interaction |
 | store down → writes 503 with no stamp, reads still render | failure behaviour |
 | `?plain` has no ANSI codes | readability |
-| capsule total delay < 7 s | 10 s limit |
+| capsule total delay < 7 s; timeline, exhibit, collect and answer animations ≤ 2 s; the home screen not animated at all | 10 s limit, a fast elimination screen |
+| no response contains a cursor-move, clear or carriage-return code, and each stays within 80 columns once streamed | readable recorded copy |
+| the retrieval log comes before the exhibit, the inking log before the stamp, fireworks before a correct verdict, static on a wrong one, noise only before the 2046 finale | the animations themselves |
 | the tunnel shows each year once and ends on the destination; the star field has no fixed first column | animation regressions |
 | `?plain` exhibit shows `☆` for empty stars | meaning without colour |
 | every screen ends with the route bar, and all but the capsule start with the status bar | consistent journey |
@@ -498,7 +525,8 @@ other way round.
 | `src/terminal/screens.ts` | Home, timeline, 404, command list |
 | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` | Exhibit page and one ASCII drawing per category |
 | `src/terminal/journalScreen.ts` | Journal, ARCHIVED stamp, bars |
-| `src/terminal/capsule.ts` | Append-only time-jump animation, records, capsule challenge and its answer screen |
+| `src/terminal/effects.ts` | `Frame`, `reveal`, and the shared effects: log lines, seeded glitch, fireworks (pure) |
+| `src/terminal/capsule.ts` | Append-only time-jump animation, records, capsule challenge and its animated answer screen |
 | `src/terminal/profileScreen.ts` | The crew profile |
 | `src/game/state/scoring.ts` | Points, ranks and the score, shared with the web profile |
 | `src/journal/journalStore.ts` | Storage adapter: Upstash REST, memory, unconfigured |
@@ -515,5 +543,5 @@ other way round.
 | Home (elimination) | — | `/`: app name, 3-line pitch, command list, no HTML |
 | Journey | 6 | `/timeline`, `/exhibit/<id or year>`, `/journal`, `/capsule/<year>`, `/profile`, real content from `timelineEvents.ts` |
 | Interaction | 6 | `curl -d "id=…" /journal` ↔ museum "Add story to journal", one shared Redis journal; `curl -d "answer=…" /capsule/<year>` saves to the shared crew record that `/profile` scores |
-| Flair | 6 | dashboard layout (status bar, numbered panels, route bar, highlighted rows, braille sparkline, gradient bars), gradient block logo, category ASCII art, colour roles, timeline axis, ARCHIVED stamp, bars, streamed time-jump tunnel |
+| Flair | 6 | dashboard layout (status bar, numbered panels, route bar, highlighted rows, braille sparkline, gradient bars), gradient block logo, category ASCII art, colour roles, timeline axis, ARCHIVED stamp, bars, streamed time-jump tunnel, plus streamed effects on every action: retrieval log, departures-board timeline, stamp drop, fireworks, glitch signal |
 | Link to the national theme | 2 | the terminal *is* the museum of human achievement 2006 ↔ 2046: same exhibits, sources, imagined futures |

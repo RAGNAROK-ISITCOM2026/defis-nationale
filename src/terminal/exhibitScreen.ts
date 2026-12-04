@@ -5,6 +5,7 @@ import { galleryOf } from '../game/data/exhibitLookup.ts';
 import { CYAN_GRADIENT, GOLD_GRADIENT, SCREEN_WIDTH, bold, box, padEnd, rule, tone, visibleWidth, wrap } from './ansi.ts';
 import { ART_WIDTH, artFor } from './exhibitArt.ts';
 import { bigText } from './bigText.ts';
+import { logLine, reveal, type Frame } from './effects.ts';
 import { ERA_STYLE, hintLines, navBar, rarityLabel, rarityPips, statusBar, type ScreenContext } from './screens.ts';
 
 /** Journal counts are null when the journal store is unreachable. */
@@ -71,24 +72,49 @@ function quote(description: string): string[] {
     return lines.map(line => `  ${tone.dim(line)}`);
 }
 
-export function exhibitScreen(context: ScreenContext, { event, counts }: ExhibitView): string[] {
+interface ExhibitParts { top: string[]; header: string[]; body: string[] }
+
+function exhibitParts(context: ScreenContext, { event, counts }: ExhibitView): ExhibitParts {
     const collectedBy = counts ? counts[event.id] ?? 0 : null;
+    return {
+        top: [statusBar(context, `EXHIBIT · ${event.year}`, counts), ''],
+        header: box(header(event)),
+        body: [
+            '',
+            `  ${bold(event.title)}`,
+            ...quote(event.description),
+            '',
+            ...wrap(event.detail, 74).map(line => `  ${line}`),
+            '',
+            ...sourceLines(event),
+            journalLine(collectedBy),
+            ...collectHint(event, context.origin),
+            '',
+            rule(),
+            navigation(event),
+            ...navBar('exhibit'),
+        ],
+    };
+}
+
+/** The retrieval log printed before the record opens, e.g. "decrypting record 2012/HIGGS". */
+function retrieval(event: TimelineEvent): string[] {
+    const index = String(TIMELINE_EVENTS.indexOf(event) + 1).padStart(2, '0');
     return [
-        statusBar(context, `EXHIBIT · ${event.year}`, counts),
+        logLine(`locating exhibit ${index} / ${TIMELINE_EVENTS.length} · ${galleryOf(event).name}`),
+        logLine(`decrypting record ${event.year}/${event.id.toUpperCase()}`),
+        logLine('projecting the hologram', 'online'),
         '',
-        ...box(header(event)),
-        '',
-        `  ${bold(event.title)}`,
-        ...quote(event.description),
-        '',
-        ...wrap(event.detail, 74).map(line => `  ${line}`),
-        '',
-        ...sourceLines(event),
-        journalLine(collectedBy),
-        ...collectHint(event, context.origin),
-        '',
-        rule(),
-        navigation(event),
-        ...navBar('exhibit'),
     ];
+}
+
+export function exhibitScreen(context: ScreenContext, view: ExhibitView): string[] {
+    const { top, header: card, body } = exhibitParts(context, view);
+    return [...top, ...card, ...body];
+}
+
+/** The exhibit, streamed: the retrieval log, the hologram scanned in row by row, then the text. */
+export function exhibitFrames(context: ScreenContext, view: ExhibitView): Frame[] {
+    const { top, header: card, body } = exhibitParts(context, view);
+    return [...reveal(top, 0), ...reveal(retrieval(view.event), 220), ...reveal(card, 35), ...reveal(body, 12)];
 }

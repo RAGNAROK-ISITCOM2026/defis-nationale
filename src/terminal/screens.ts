@@ -6,6 +6,7 @@ import {
     numbered, padEnd, paint, sparkGlyph, tone, truncate, visibleWidth, type Paint,
 } from './ansi.ts';
 import { bigText } from './bigText.ts';
+import { reveal, type Frame } from './effects.ts';
 import { parisPortalHero } from './pixelArt.ts';
 
 /** What every screen may know about the request. */
@@ -235,17 +236,25 @@ function readOneLine(origin: string): string {
     return visibleWidth(line + hint) <= SCREEN_WIDTH ? line + hint : line;
 }
 
-export function timelineScreen(context: ScreenContext, counts: CrewCounts | null): string[] {
+function timelineParts(context: ScreenContext, counts: CrewCounts | null) {
     // One room per historical era, as on the web timeline.
     const rooms = erasOnShow().flatMap((era, i) => eraRoom(i + 2, era.id, counts));
-    return [
-        statusBar(context, 'TIMELINE', counts),
-        '',
-        ...box(timelineAxis(counts), { title: numbered(1, `THE LIVING TIMELINE · 2006 ↔ 2046 · ${TIMELINE_EVENTS.length} EXHIBITS`) }),
-        ...rooms,
-        readOneLine(context.origin),
-        ...navBar('timeline'),
-    ];
+    return {
+        top: [statusBar(context, 'TIMELINE', counts), ''],
+        axis: box(timelineAxis(counts), { title: numbered(1, `THE LIVING TIMELINE · 2006 ↔ 2046 · ${TIMELINE_EVENTS.length} EXHIBITS`) }),
+        rooms: [...rooms, readOneLine(context.origin), ...navBar('timeline')],
+    };
+}
+
+export function timelineScreen(context: ScreenContext, counts: CrewCounts | null): string[] {
+    const { top, axis, rooms } = timelineParts(context, counts);
+    return [...top, ...axis, ...rooms];
+}
+
+/** The timeline, streamed: the axis drawn slowly, then the rooms cascade in like a departures board. */
+export function timelineFrames(context: ScreenContext, counts: CrewCounts | null): Frame[] {
+    const { top, axis, rooms } = timelineParts(context, counts);
+    return [...reveal(top, 0), ...reveal(axis, 70), ...reveal(rooms, 16)];
 }
 
 export function notFoundScreen(context: ScreenContext, path: string): string[] {

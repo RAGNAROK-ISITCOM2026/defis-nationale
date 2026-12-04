@@ -8,10 +8,8 @@ import {
     truncate, visibleWidth, wrap,
 } from './ansi.ts';
 import { bigText } from './bigText.ts';
+import { fireworks, reveal, signalLines, type Frame } from './effects.ts';
 import { ERA_STYLE, hintLines, marker, navBar, rarityPips, statusBar, type ScreenContext } from './screens.ts';
-
-/** One printed line and how long to wait after it, in milliseconds. */
-export interface Frame { line: string; delayMs: number }
 
 export const PRESENT_YEAR = 2026;
 export const MIN_YEAR = 2006;
@@ -163,14 +161,19 @@ function toBeContinued(): string[] {
     ];
 }
 
+/** At 2046 the signal from another dimension breaks through noise before it clears. */
+const incomingSignal = (): Frame[] => [
+    { line: '', delayMs: 0 },
+    ...reveal(signalLines('▒ INCOMING SIGNAL ▒', [0.7, 0.4, 0.15]), 140),
+];
+
 function landing(target: number, { origin }: ScreenContext, wins: CrewCounts | null | undefined): Frame[] {
-    const lines = [
-        ...recordsPanel(target),
-        ...challengePanel(target, origin, wins),
-        ...(target === MAX_YEAR ? toBeContinued() : []),
-        ...navBar('capsule'),
+    const isFinale = target === MAX_YEAR;
+    return [
+        ...reveal([...recordsPanel(target), ...challengePanel(target, origin, wins)], 20),
+        ...(isFinale ? [...incomingSignal(), ...reveal(toBeContinued(), 45)] : []),
+        ...reveal(navBar('capsule'), 0),
     ];
-    return lines.map(line => ({ line, delayMs: 20 }));
 }
 
 /**
@@ -193,8 +196,8 @@ export function pickedOption(challenge: QuizChallenge, answer: string): string |
 
 export interface AnswerView { year: number; challenge: QuizChallenge; picked: string; solvedCount: number | null }
 
-/** The screen after `curl -d "answer=…" …/capsule/<year>`: the verdict and every option marked. */
-export function answerScreen(context: ScreenContext, { year, challenge, picked, solvedCount }: AnswerView): string[] {
+/** The verdict panel and its hints, everything under the status bar. */
+function answerBody(context: ScreenContext, { year, challenge, picked, solvedCount }: AnswerView): string[] {
     const isRight = picked === challenge.answer;
     const verdict = isRight
         ? bold(tone.green(`✓ CORRECT · +${challenge.points} for the crew`))
@@ -208,11 +211,25 @@ export function answerScreen(context: ScreenContext, { year, challenge, picked, 
         ...(solvedCount ? ['', `${tone.green('✓')} ${tone.dim(`saved to the crew record · solved ${solvedCount}×`)}`] : []),
     ];
     return [
-        statusBar(context, `CAPSULE · ${year}`),
-        '',
         ...box(lines, { color: isRight ? tone.green : tone.red, title: numbered(1, `CAPSULE CHALLENGE · ${year}`) }),
         ...hintLines(tone.dim('crew score →'), `curl ${tone.amber(`${context.origin}/profile`)}`),
         ...(isRight ? [] : hintLines(tone.dim('try another year →'), `curl ${tone.amber(`${context.origin}/capsule/2012`)}`)),
         ...navBar('capsule'),
+    ];
+}
+
+/**
+ * The screen after `curl -d "answer=…" …/capsule/<year>`: fireworks over a
+ * correct answer, a burst of static over a wrong one, then the verdict with
+ * every option marked.
+ */
+export function answerFrames(context: ScreenContext, view: AnswerView): Frame[] {
+    const isRight = view.picked === view.challenge.answer;
+    const effect = isRight ? reveal(fireworks(), 70) : reveal(signalLines('✕ SIGNAL LOST ✕', [0.5, 0.2]), 120);
+    return [
+        ...reveal([statusBar(context, `CAPSULE · ${view.year}`), ''], 0),
+        ...effect,
+        { line: '', delayMs: 0 },
+        ...reveal(answerBody(context, view), 25),
     ];
 }

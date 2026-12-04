@@ -4,6 +4,7 @@ import {
     CYAN_GRADIENT, GOLD_GRADIENT, PANEL_INNER, bold, box, center, gradientMeter, highlightRow, numbered,
     padEnd, sideBySide, tone, truncate, wrap,
 } from './ansi.ts';
+import { logLine, reveal, type Frame } from './effects.ts';
 import { hintLines, navBar, statusBar, totalCollections, type ScreenContext } from './screens.ts';
 
 export interface JournalView {
@@ -98,17 +99,38 @@ function journalBody(counts: CrewCounts, context: ScreenContext, collected?: Jou
     return [...summaryPanels(counts, ranked), ...collectedPanel(ranked, context, collected), ...missingPanel(ranked)];
 }
 
-export function journalScreen(context: ScreenContext, { counts, collected }: JournalView): string[] {
+function journalParts(context: ScreenContext, { counts, collected }: JournalView) {
     const body = counts
         ? journalBody(counts, context, collected)
         : box([`${tone.red('✕')} ${tone.dim('The crew journal is unreachable right now. Try again in a moment.')}`], { title: numbered(1, 'JOURNAL', tone.red) });
+    return {
+        top: [statusBar(context, 'JOURNAL', counts), ''],
+        body: [
+            ...body,
+            `  ${tone.green('●')} ${tone.dim('also in the 3D museum →')} ${tone.link(context.origin)}`,
+            ...hintLines(tone.dim('collect →'), `curl ${tone.amber(`-d "id=higgs" ${context.origin}/journal`)}`),
+            ...navBar('journal'),
+        ],
+    };
+}
+
+export function journalScreen(context: ScreenContext, view: JournalView): string[] {
+    const { top, body } = journalParts(context, view);
+    return [...top, ...(view.collected ? stamp(view.collected) : []), ...body];
+}
+
+/**
+ * The screen after a collection, streamed: the record is verified, the stamp
+ * comes down line by line, then the journal with the new row highlighted.
+ * Only called once the store has saved it, so the stamp is never a promise.
+ */
+export function collectFrames(context: ScreenContext, view: JournalView & { collected: NonNullable<JournalView['collected']> }): Frame[] {
+    const { top, body } = journalParts(context, view);
+    const { event } = view.collected;
     return [
-        statusBar(context, 'JOURNAL', counts),
-        '',
-        ...(collected ? stamp(collected) : []),
-        ...body,
-        `  ${tone.green('●')} ${tone.dim('also in the 3D museum →')} ${tone.link(context.origin)}`,
-        ...hintLines(tone.dim('collect →'), `curl ${tone.amber(`-d "id=higgs" ${context.origin}/journal`)}`),
-        ...navBar('journal'),
+        ...reveal(top, 0),
+        ...reveal([logLine(`verifying exhibit ${event.id}`), logLine('inking the archive stamp'), ''], 260),
+        ...reveal(stamp(view.collected), 110),
+        ...reveal(body, 12),
     ];
 }

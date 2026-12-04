@@ -2,11 +2,12 @@ import { TIMELINE_EVENTS } from '../game/data/timelineEvents.ts';
 import { findExhibit } from '../game/data/exhibitLookup.ts';
 import { JournalUnavailableError, type CrewCounts, type JournalStore } from '../journal/journalStore.ts';
 import { stripAnsi, tone, wrap } from './ansi.ts';
-import { MAX_YEAR, answerScreen, capsuleChallenge, capsuleFrames, clampYear, pickedOption, type Frame } from './capsule.ts';
-import { exhibitScreen } from './exhibitScreen.ts';
-import { journalScreen } from './journalScreen.ts';
+import { MAX_YEAR, answerFrames, capsuleChallenge, capsuleFrames, clampYear, pickedOption } from './capsule.ts';
+import type { Frame } from './effects.ts';
+import { exhibitFrames } from './exhibitScreen.ts';
+import { collectFrames, journalScreen } from './journalScreen.ts';
 import { profileScreen } from './profileScreen.ts';
-import { homeScreen, notFoundScreen, timelineScreen, type ScreenContext } from './screens.ts';
+import { homeScreen, notFoundScreen, timelineFrames, type ScreenContext } from './screens.ts';
 
 /**
  * Browsers always list text/html in Accept; curl, wget and HTTPie do not. This
@@ -44,7 +45,7 @@ const readWinsOrNull = (store: JournalStore) => readOrNull(() => store.readWins(
 
 async function renderGet(screen: string, argument: string, context: ScreenContext, store: JournalStore): Promise<Rendering> {
     if (screen === '' || screen === 'help') return { status: 200, lines: homeScreen(context) };
-    if (screen === 'timeline') return { status: 200, lines: timelineScreen(context, await readCountsOrNull(store)) };
+    if (screen === 'timeline') return { status: 200, frames: timelineFrames(context, await readCountsOrNull(store)) };
     if (screen === 'journal') return { status: 200, lines: journalScreen(context, { counts: await readCountsOrNull(store) }) };
     if (screen === 'capsule') return { status: 200, frames: capsuleFrames(context, Number(argument) || MAX_YEAR, await readWinsOrNull(store)) };
     if (screen === 'profile') {
@@ -54,7 +55,7 @@ async function renderGet(screen: string, argument: string, context: ScreenContex
     const event = screen === 'exhibit' ? findExhibit(argument) : undefined;
     if (!event) return { status: 404, lines: notFoundScreen(context, `/${[screen, argument].filter(Boolean).join('/')}`) };
     const counts = await readCountsOrNull(store);
-    return { status: 200, lines: exhibitScreen(context, { event, counts }) };
+    return { status: 200, frames: exhibitFrames(context, { event, counts }) };
 }
 
 function unknownExhibit(token: string): Rendering {
@@ -99,10 +100,10 @@ async function renderAnswer(argument: string, request: Request, context: ScreenC
     const answer = await formField(request, 'answer');
     const picked = challenge && pickedOption(challenge, answer);
     if (!challenge || !picked) return unknownAnswer(year, answer, context);
-    if (picked !== challenge.answer) return { status: 200, lines: answerScreen(context, { year, challenge, picked, solvedCount: null }) };
+    if (picked !== challenge.answer) return { status: 200, frames: answerFrames(context, { year, challenge, picked, solvedCount: null }) };
     try {
         const solvedCount = await store.recordWin(year);
-        return { status: 200, lines: answerScreen(context, { year, challenge, picked, solvedCount }) };
+        return { status: 200, frames: answerFrames(context, { year, challenge, picked, solvedCount }) };
     } catch (error) {
         if (!(error instanceof JournalUnavailableError)) throw error;
         console.error(error.message);
@@ -126,7 +127,7 @@ async function renderPost(screen: string, argument: string, request: Request, co
     try {
         const count = await store.collect(event.id);
         const counts = await readCountsOrNull(store);
-        return { status: 200, lines: journalScreen(context, { counts, collected: { event, count, at: new Date() } }) };
+        return { status: 200, frames: collectFrames(context, { counts, collected: { event, count, at: new Date() } }) };
     } catch (error) {
         if (!(error instanceof JournalUnavailableError)) throw error;
         console.error(error.message);
