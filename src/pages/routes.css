@@ -31,9 +31,11 @@
 .route-card-links { position: absolute; z-index: 8; bottom: 22px; left: 50%; display: flex; gap: 10px; transform: translateX(-50%); }
 .route-card-links a { padding: 8px 14px; border: 1px solid #ffffff2b; border-radius: 999px; background: #0b0820e6; color: #d8fbff; font: 11px 'DM Mono', monospace; letter-spacing: .08em; text-decoration: none; }
 .route-card-links a:hover { border-color: #62e3ff; }
+.route-card-links span { padding: 8px 14px; color: #ffc86b; font: 11px 'DM Mono', monospace; letter-spacing: .08em; white-space: nowrap; }
 .capsule-actions { margin-top: 14px; }
 .capsule-actions .primary-button { width: auto; }
 .capsule-quiz p { color: #fff3df; font: 15px/1.5 'DM Sans', sans-serif; }
+.capsule-quiz > small { display: block; color: #8ee6a8; font: 11px 'DM Mono', monospace; letter-spacing: .08em; }
 .capsule-tbc { text-align: center; background: radial-gradient(circle at 50% 50%, #2a0f5a, #0b0520 70%) !important; border-color: #b98cff66 !important; }
 .capsule-tbc h2 { font: 600 20px 'Orbitron', sans-serif; }
 .capsule-tbc .tbc { margin: 18px 0 4px; font: 700 26px 'Orbitron', sans-serif; letter-spacing: .3em; text-shadow: 0 0 18px #b98cff, 0 0 40px #62e3ff88; }

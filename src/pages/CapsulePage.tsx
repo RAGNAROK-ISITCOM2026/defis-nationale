@@ -16,11 +16,13 @@ export function CapsulePage() {
     const lang = useLang();
     const localize = useLocalize();
     const c = s.routes.capsule;
-    const { discovered, challenges, recordChallenge, setDestination, destination } = useProgress();
+    const { discovered, challenges, recordChallenge, setDestination, destination, crew } = useProgress();
     const valid = Number.isInteger(year) && year >= 2006 && year <= 2046;
     const here = TIMELINE_EVENTS.filter(e => e.year === year);
     const nearest = here.length ? here : [...TIMELINE_EVENTS].sort((a, b) => Math.abs(a.year - year) - Math.abs(b.year - year)).slice(0, 2);
-    const question = useMemo(() => (valid ? capsuleQuestion(nearest[0]?.year ?? year) : null), [valid, year]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Seeded by the year, as on the terminal (capsuleChallenge), so curl and the web ask the same question.
+    const question = useMemo(() => (valid ? capsuleQuestion(nearest[0]?.year ?? year, year) : null), [valid, year]); // eslint-disable-line react-hooks/exhaustive-deps
+    const crewSolved = crew?.wins[String(year)] ?? 0;
     const qid = `capsule:${year}`;
     const [picked, setPicked] = useState<string | null>(null);
     const done = challenges[qid];
@@ -48,6 +50,7 @@ export function CapsulePage() {
                 </section>
                 {question && text && <section className="profile-card capsule-quiz">
                     <h2>{c.quiz(question.points)}</h2>
+                    {crewSolved > 0 && <small>✓ {c.crewSolved(crewSolved)}</small>}
                     {done ? <p className="route-empty">{done.won ? c.solved(done.points) : c.missed}</p> : <>
                         <p>{text.prompt}</p>
                         <div className="challenge-options">

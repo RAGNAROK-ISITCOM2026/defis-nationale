@@ -46,7 +46,7 @@ const EN = {
     },
     timeline: {
         title: (n: number) => `THE LIVING TIMELINE · 2006 ↔ 2046 · ${n} EXHIBITS`,
-        legend: { documented: 'documented', imagined: 'imagined', here: 'Paris 2026', journal: 'journal', rarity: 'rarity' },
+        legend: { documented: 'documented', imagined: 'imagined', here: 'Paris 2026', journal: 'journal', rarity: 'rarity', landmark: 'landmark' },
         recovered: 'achievements recovered by the crew',
         header: { year: 'YEAR', category: 'CATEGORY', title: 'TITLE', rare: 'RARE' },
         youAreHere: '►2026 ▲ YOU ARE HERE · Paris 2026, the night of the Nuit de l\'Info',
@@ -136,7 +136,7 @@ const FR: TerminalText = {
     },
     timeline: {
         title: (n: number) => `LA FRISE VIVANTE · 2006 ↔ 2046 · ${n} PIÈCES`,
-        legend: { documented: 'documenté', imagined: 'imaginé', here: 'Paris 2026', journal: 'journal', rarity: 'rareté' },
+        legend: { documented: 'documenté', imagined: 'imaginé', here: 'Paris 2026', journal: 'journal', rarity: 'rareté', landmark: 'repère' },
         recovered: 'accomplissements retrouvés par l’équipage',
         header: { year: 'ANNÉE', category: 'DOMAINE', title: 'TITRE', rare: 'RARE' },
         youAreHere: '►2026 ▲ VOUS ÊTES ICI · Paris 2026, la nuit de la Nuit de l’Info',

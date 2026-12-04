@@ -48,7 +48,12 @@ async function renderGet(screen: string, argument: string, context: ScreenContex
     if (screen === '' || screen === 'help') return { status: 200, lines: homeScreen(context) };
     if (screen === 'timeline') return { status: 200, frames: timelineFrames(context, await readCountsOrNull(store)) };
     if (screen === 'journal') return { status: 200, lines: journalScreen(context, { counts: await readCountsOrNull(store) }) };
-    if (screen === 'capsule') return { status: 200, frames: capsuleFrames(context, Number(argument) || MAX_YEAR, await readWinsOrNull(store)) };
+    if (screen === 'capsule') {
+        const year = Number(argument) || MAX_YEAR;
+        // Stories are only shown by the 2046 finale, so other years skip that read.
+        const [wins, counts] = await Promise.all([readWinsOrNull(store), clampYear(year) === MAX_YEAR ? readCountsOrNull(store) : undefined]);
+        return { status: 200, frames: capsuleFrames(context, year, { wins, counts }) };
+    }
     if (screen === 'profile') {
         const [counts, wins] = await Promise.all([readCountsOrNull(store), readWinsOrNull(store)]);
         return { status: 200, lines: profileScreen(context, { counts, wins }) };

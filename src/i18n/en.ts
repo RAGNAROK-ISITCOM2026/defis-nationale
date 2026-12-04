@@ -60,7 +60,7 @@ export const en = {
         title1: 'Welcome to', title2: 'the archive.',
         copy: (name: string) => `Enjoy the galleries, ${name}. Ada, your holographic guide, is waiting inside.`,
     },
-    toast: { shared: 'SHARED JOURNAL', addedBy: (by: string) => `added by ${by} · +25 points` },
+    toast: { shared: 'SHARED JOURNAL', addedBy: (by: string) => `added by ${by} · +25 points`, crew: 'the crew' },
     chrome: {
         collection: 'COLLECTION 01', story: 'THE HUMAN STORY',
         journey: 'AN INTERACTIVE JOURNEY THROUGH TIME', scroll: 'SCROLL TO EXPLORE',
@@ -217,6 +217,7 @@ export const en = {
             missingLabel: 'NOT IN THE ARCHIVE',
             missing: (id: string) => `No exhibit called “${id}”`,
             tryPrefix: 'Try ', tryMiddle: ' or browse the ', tryLink: 'timeline', trySuffix: '.',
+            collectedBy: (n: number) => `collected by ${n === 1 ? '1 traveller' : `${n} travellers`}`,
             timeline: 'Timeline',
         },
         journal: {
@@ -236,6 +237,7 @@ export const en = {
             outLabel: 'OUT OF RANGE',
             outTitle: 'The capsule only travels between 2006 and 2046.',
             tryPrefix: 'Try ', tryOr: ' or ', trySuffix: '.',
+            crewSolved: (n: number) => `solved by the crew ${n}×`,
             label: 'CHRONOCAPSULE',
             found: (n: number, year: number) => `${n} record${n > 1 ? 's' : ''} found in ${year}.`,
             nothing: (year: number) => `Nothing was recorded in ${year}. The nearest records:`,

@@ -18,13 +18,17 @@ async function readExhibitId(request: Request): Promise<string> {
 
 /**
  * JSON twin of the terminal journal, used by the web museum.
- * GET  → { counts }        POST { id } → { id, count }
+ * GET  → { counts, wins }  POST { id } → { id, count }
+ * `wins` (capsule year → challenges solved) lets the web show the crew record too.
  * Store failures answer 503 (reads and writes) so the web can keep running on
  * its local journal; unknown exhibits answer 400 and change nothing.
  */
 export async function routeJournalApi(request: Request, store: JournalStore): Promise<Response> {
     try {
-        if (request.method === 'GET') return json(200, { counts: await store.readCounts() });
+        if (request.method === 'GET') {
+            const [counts, wins] = await Promise.all([store.readCounts(), store.readWins()]);
+            return json(200, { counts, wins });
+        }
         if (request.method !== 'POST') return json(405, { error: 'Use GET or POST.' });
         const event = findExhibit(await readExhibitId(request));
         if (!event) return json(400, { error: 'Unknown exhibit id.' });

@@ -1,5 +1,6 @@
 import { TIMELINE_EVENTS, type TimelineEvent } from '../game/data/timelineEvents.ts';
 import { ERAS, RARITY, eraOf, rarityOf, type EraId } from '../game/achievements/eras.ts';
+import { isMilestone } from '../game/achievements/milestones.ts';
 import type { CrewCounts } from '../journal/journalStore.ts';
 import {
     GOLD_GRADIENT, PANEL_INNER, SCREEN_WIDTH, band, bold, box, center, gradientMeter, highlightRow,
@@ -221,7 +222,11 @@ function timelineAxis(counts: CrewCounts | null, lang: Lang): string[] {
     for (const event of TIMELINE_EVENTS) axis[axisColumn(event.year)] = marker(event);
     axis[axisColumn(2026)] = YOU_ARE_HERE;
     const t = TEXT[lang].timeline.legend;
-    const legend = `${tone.gold('●')} ${tone.dim(t.documented)}   ${tone.cyan('◌')} ${tone.dim(t.imagined)}   ${tone.gold('▲')} ${tone.dim(t.here)}   ${tone.gold('⣿')} ${tone.dim(t.journal)}   ${tone.gold('◆')} ${tone.dim(t.rarity)}`;
+    // Two spaces between entries, so the landmark key still fits the panel in French.
+    const legend = [
+        `${tone.gold('●')} ${tone.dim(t.documented)}`, `${tone.cyan('◌')} ${tone.dim(t.imagined)}`, `${tone.gold('▲')} ${tone.dim(t.here)}`,
+        `${tone.gold('⣿')} ${tone.dim(t.journal)}`, `${tone.gold('◆')} ${tone.dim(t.rarity)}`, `${tone.gold('✶')} ${tone.dim(t.landmark)}`,
+    ].join('  ');
     return [...(counts ? [journalSpark(counts)] : []), axis.join(''), tone.dim(labels.join('')), center(legend, PANEL_INNER), ...recoveredLines(counts, lang)];
 }
 
@@ -245,9 +250,12 @@ function starCell(counts: CrewCounts | null, id: string): string {
 }
 
 function timelineRow(event: TimelineEvent, counts: CrewCounts | null, lang: Lang): string {
-    const title = truncate(localizeEvent(event, lang).title, 28);
+    // The year column holds four digits; a span like "2024–26" rides at the end of the title instead.
+    const badge = isMilestone(event.id) ? `${tone.gold('✶')} ` : '';
+    const span = event.yearLabel ? ` (${event.yearLabel})` : '';
+    const title = truncate(localizeEvent(event, lang).title, 28 - (badge ? 2 : 0) - span.length) + span;
     return ` ${tone.amber(String(event.year))} ${marker(event)} ${padEnd(tone.dim(shortCategory(event, lang)), 11)}`
-        + `${padEnd(event.kind === 'documented' ? title : tone.cyan(title), 29)}${rarityPips(event)} `
+        + `${padEnd(badge + (event.kind === 'documented' ? title : tone.cyan(title)), 29)}${rarityPips(event)} `
         + `${padEnd(tone.faint(event.id), 19)}${starCell(counts, event.id)}`;
 }
 

@@ -27,7 +27,7 @@ The same URL serves two clients. Browsers get the React site; `curl` gets the ar
 
 Add `?plain` to any screen to strip colours.
 
-**Shared journal.** A collection made with curl and one made with "Add story to journal" in the 3D museum land in the same store, through `src/journal/journalStore.ts`. The web reads it via `GET/POST /api/journal` (also answered by the middleware) and refreshes every 10 s. Only exhibit ids and counters are stored, never names.
+**Shared journal.** A collection made with curl and one made with "Add story to journal" in the 3D museum land in the same store, through `src/journal/journalStore.ts`. The web reads it via `GET/POST /api/journal` (also answered by the middleware) and refreshes every 5 s, so a curl collection shows up on the website as a "shared journal" notice. Only exhibit ids and counters are stored, never names.
 
 **Try it locally:**
 

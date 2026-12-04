@@ -117,7 +117,7 @@ function recordsPanel(year: number, lang: Lang): string[] {
 
 /**
  * The capsule challenge for a year. It is seeded by the year, so the question a
- * GET shows is the one a later POST checks; the web page rolls its own.
+ * GET shows is the one a later POST checks, and the web capsule page asks it too.
  */
 export function capsuleChallenge(year: number): QuizChallenge | null {
     const target = clampYear(year);
@@ -181,14 +181,27 @@ function challengePanel(year: number, context: ScreenContext, wins: CrewCounts |
 // Violet band, as under the home hero: the signal comes through the same portal.
 const SIGNAL_BAND = { background: 54, foreground: 230 };
 
-/** The 2046 finale, worded as on the web capsule page. */
-function toBeContinued(lang: Lang): string[] {
+/** What the crew's journal holds when the capsule lands: solved challenges, and stories for the 2046 finale. */
+export interface CrewView { wins?: CrewCounts | null; counts?: CrewCounts | null }
+
+/** "12 / 36 achievements recovered by the crew", under the finale as under the museum's. Empty when the journal is unreachable. */
+function finaleStats(counts: CrewCounts | null | undefined, lang: Lang): string[] {
+    if (!counts) return [];
+    const found = TIMELINE_EVENTS.filter(event => (counts[event.id] ?? 0) > 0).length;
+    return ['', center(`${bold(tone.gold(`${found} / ${TIMELINE_EVENTS.length}`))} ${tone.dim(TEXT[lang].timeline.recovered)}`)];
+}
+
+/** The 2046 finale, worded as on the web capsule page and the museum's finale. */
+function toBeContinued(lang: Lang, counts: CrewCounts | null | undefined): string[] {
     const t = WEB[lang].routes.capsule;
     return [
         '',
         band(center(t.tbcLabel), SIGNAL_BAND.background, SIGNAL_BAND.foreground),
         '',
         center(bold(t.tbcTitle)),
+        '',
+        ...wrap(WEB[lang].finale.body, 64).map(line => center(tone.dim(line))),
+        ...finaleStats(counts, lang),
         '',
         ...bigText(t.tbc, CYAN_GRADIENT).map(line => center(line)),
         '',
@@ -202,11 +215,11 @@ const incomingSignal = (lang: Lang): Frame[] => [
     ...reveal(signalLines(TEXT[lang].capsule.incoming, [0.7, 0.4, 0.15]), 140),
 ];
 
-function landing(target: number, context: ScreenContext, wins: CrewCounts | null | undefined): Frame[] {
+function landing(target: number, context: ScreenContext, crew: CrewView): Frame[] {
     const isFinale = target === MAX_YEAR;
     return [
-        ...reveal([...recordsPanel(target, context.lang), ...challengePanel(target, context, wins)], 20),
-        ...(isFinale ? [...incomingSignal(context.lang), ...reveal(toBeContinued(context.lang), 45)] : []),
+        ...reveal([...recordsPanel(target, context.lang), ...challengePanel(target, context, crew.wins)], 20),
+        ...(isFinale ? [...incomingSignal(context.lang), ...reveal(toBeContinued(context.lang, crew.counts), 45)] : []),
         ...reveal(navBar(context, 'capsule'), 0),
     ];
 }
@@ -215,11 +228,11 @@ function landing(target: number, context: ScreenContext, wins: CrewCounts | null
  * The time-jump animation as a list of frames. It only ever appends lines and
  * never moves the cursor back, because the jury first reads a recorded copy:
  * redrawn frames would pile up there, while appended lines read as a tunnel.
- * `wins` is the crew's solved challenges, null when the store is unreachable.
+ * In `crew`, null means the store is unreachable and undefined that it was not read.
  */
-export function capsuleFrames(context: ScreenContext, requestedYear: number, wins?: CrewCounts | null): Frame[] {
+export function capsuleFrames(context: ScreenContext, requestedYear: number, crew: CrewView = {}): Frame[] {
     const target = clampYear(requestedYear);
-    return [...launch(target, context.lang), ...tunnel(target), ...arrival(target, context), ...landing(target, context, wins)];
+    return [...launch(target, context.lang), ...tunnel(target), ...arrival(target, context), ...landing(target, context, crew)];
 }
 
 /**

@@ -6,6 +6,8 @@ import { JournalUnavailableError, createMemoryStore, storeFromEnv, type JournalS
 import { SCREEN_WIDTH, stripAnsi, visibleWidth } from '../src/terminal/ansi.ts';
 import { capsuleChallenge, capsuleFrames, challengeText } from '../src/terminal/capsule.ts';
 import { TIMELINE_EVENTS } from '../src/game/data/timelineEvents.ts';
+import { capsuleQuestion } from '../src/game/achievements/challenges.ts';
+import { newlyCollected, parseCrewJournal } from '../src/journal/journalClient.ts';
 
 // A realistic Vercel hostname, so width checks cover long copy-pastable commands.
 const SITE = 'https://defis-nationale-2026.vercel.app';
@@ -84,7 +86,7 @@ test('a curl POST changes state that the web API then reads, and back', async ()
     const store = createMemoryStore();
     assert.equal((await post('/journal', 'id=higgs', store)).status, 200);
     const api = await routeJournalApi(new Request(`${SITE}/api/journal`), store);
-    assert.deepEqual(await api.json(), { counts: { higgs: 1 } });
+    assert.deepEqual(await api.json(), { counts: { higgs: 1 }, wins: {} });
 
     await routeJournalApi(new Request(`${SITE}/api/journal`, { method: 'POST', body: JSON.stringify({ id: 'mrna' }) }), store);
     const journal = stripAnsi(await (await get('/journal', store)).text());
@@ -169,10 +171,10 @@ test('every screen ends with the route bar, and all but the capsule open with th
 test('the timeline is grouped by era and shows rarity without colour', async () => {
     const text = await (await get('/timeline?plain&lang=en')).text();
     for (const era of ['EARLY DIGITAL AGE', 'THE CONNECTED PRESENT', 'FUTURE PROJECTION']) assert.match(text, new RegExp(era));
-    assert.match(text, /2012 ● PHYSICS +Higgs boson discovered at C… ◆◆◆◆ higgs/);
+    assert.match(text, /2012 ● PHYSICS +✶ Higgs boson discovered at… ◆◆◆◆ higgs/);
     const french = await (await get('/timeline?plain')).text();
     for (const era of ['DÉBUTS DE L’ÈRE NUMÉRIQUE', 'LE PRÉSENT CONNECTÉ', 'PROJECTION DU FUTUR']) assert.match(french, new RegExp(era));
-    assert.match(french, /2012 ● PHYSIQUE +Découverte du boson de Higg… ◆◆◆◆ higgs/);
+    assert.match(french, /2012 ● PHYSIQUE +✶ Découverte du boson de Hi… ◆◆◆◆ higgs/);
 });
 
 test('an exhibit names its era, rarity and gallery', async () => {
@@ -342,4 +344,83 @@ test('French error messages, English with ?lang=en', async () => {
     assert.match(stripAnsi(await (await post('/journal', 'id=nope', store)).text()), /Aucune pièce nommée "nope"/);
     assert.match(stripAnsi(await (await post(en('/journal'), 'id=nope', store)).text()), /No exhibit called "nope"/);
     assert.match(stripAnsi(await (await post('/journal', 'id=higgs', brokenStore)).text()), /rien n’a été enregistré/);
+});
+
+// ── Parity with the web museum: what one side shows, the other shows too ──
+
+test('the web API also returns the crew capsule record', async () => {
+    const store = createMemoryStore();
+    await store.recordWin(2012);
+    const body = await (await routeJournalApi(new Request(`${SITE}/api/journal`), store)).json();
+    assert.deepEqual(body, { counts: {}, wins: { 2012: 1 } });
+    assert.deepEqual(parseCrewJournal(body), { counts: {}, wins: { 2012: 1 } });
+});
+
+test('the web reads both journal shapes and spots collections made elsewhere', () => {
+    assert.deepEqual(parseCrewJournal({ counts: { higgs: 2 } }), { counts: { higgs: 2 }, wins: {} });
+    // The local archive server lists named entries; those are handled apart.
+    assert.equal(parseCrewJournal({ entries: [{ id: 'higgs', by: 'Ada', at: 1 }] }), null);
+    assert.equal(parseCrewJournal(null), null);
+    assert.deepEqual(newlyCollected({ higgs: 1, mrna: 2 }, { higgs: 2, mrna: 2, aws: 1 }), ['higgs', 'aws']);
+    assert.deepEqual(newlyCollected({ higgs: 1 }, { higgs: 1 }), []);
+});
+
+test('the web capsule asks the same question as curl', () => {
+    for (const year of [2006, 2012, 2030, 2035, 2046]) {
+        const here = TIMELINE_EVENTS.filter(event => event.year === year);
+        const nearest = here.length ? here : [...TIMELINE_EVENTS].sort((a, b) => Math.abs(a.year - year) - Math.abs(b.year - year));
+        assert.deepEqual(capsuleQuestion(nearest[0].year, year), capsuleChallenge(year), String(year));
+    }
+});
+
+test('an exhibit shows its era years and material, as on the web card', async () => {
+    const fr = stripAnsi(await (await get('/exhibit/higgs')).text());
+    assert.match(fr, /2006–2020 · Archive de terminal/);
+    const future = stripAnsi(await (await get(en('/exhibit/another-dimension'))).text());
+    assert.match(future, /2027 and beyond · Holographic transmission/);
+});
+
+test('landmark exhibits carry their decade badge on the exhibit and the timeline', async () => {
+    assert.match(stripAnsi(await (await get('/exhibit/higgs')).text()), /✶ 2010s REPÈRE/);
+    assert.match(stripAnsi(await (await get(en('/exhibit/chatgpt'))).text()), /✶ 2020s LANDMARK/);
+    assert.doesNotMatch(stripAnsi(await (await get('/exhibit/aws')).text()), /✶/);
+    const timeline = stripAnsi(await (await get('/timeline')).text());
+    const marked = timeline.split('\n').filter(line => /^│  20\d\d [●◌] .*✶/.test(line));
+    assert.deepEqual(marked.map(line => /(higgs|chatgpt|quantum-advantage|water-energy|another-dimension)/.exec(line)?.[1]),
+        ['higgs', 'chatgpt', 'quantum-advantage', 'water-energy', 'another-dimension']);
+    assert.match(timeline, /✶ repère/);
+});
+
+test('a span of years is shown as the web shows it', async () => {
+    assert.match(stripAnsi(await (await get('/timeline')).text()), /\(2024–26\) .* ai-agents/);
+    assert.match(stripAnsi(await (await get('/exhibit/ai-agents')).text()), /PIÈCE · 2024–26/);
+});
+
+test('an exhibit lists its key capabilities, in each language', async () => {
+    assert.match(stripAnsi(await (await get('/exhibit/doc-agent')).text()), /▸ Détecter les fautes d’orthographe et de grammaire\./);
+    // Below the card only: the retrieval log above it also uses ▸.
+    const below = async (path: string) => { const text = stripAnsi(await (await get(path)).text()); return text.slice(text.indexOf('╰')); };
+    assert.match(await below(en('/exhibit/doc-agent')), /▸ \S/);
+    assert.doesNotMatch(await below('/exhibit/higgs'), /▸ /);
+});
+
+test('every exhibit gives a voice to one of the museum characters', async () => {
+    const names = /— (Ada|Yasmine|Omar|Lina|Karim), /;
+    for (const event of TIMELINE_EVENTS) assert.match(stripAnsi(await (await get(`/exhibit/${event.id}`)).text()), names, event.id);
+    assert.match(stripAnsi(await (await get(en('/exhibit/higgs'))).text()), /— (Yasmine|Ada), (history student|holographic guide)/i);
+});
+
+test('the 2046 finale tells the museum’s ending and the crew’s count', async () => {
+    const store = createMemoryStore();
+    await store.collect('higgs');
+    await store.collect('mrna');
+    const fr = stripAnsi(await (await get('/capsule/2046', store)).text());
+    assert.match(fr, /L’archive a trouvé une porte/);
+    assert.match(fr, new RegExp(`2 / ${TIMELINE_EVENTS.length} accomplissements retrouvés`));
+    const en2046 = stripAnsi(await (await get(en('/capsule/2046'), store)).text());
+    assert.match(en2046, /The archive has found a door/);
+    // Without the journal the finale still plays, without a count.
+    const down = stripAnsi(await (await get('/capsule/2046', brokenStore)).text());
+    assert.match(down, /L’archive a trouvé une porte/);
+    assert.doesNotMatch(down.slice(down.indexOf('SIGNAL VENU')), /accomplissements retrouvés/);
 });

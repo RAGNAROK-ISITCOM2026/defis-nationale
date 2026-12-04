@@ -14,7 +14,7 @@ export function ExhibitPage() {
     const { id = '' } = useParams();
     const navigate = useNavigate();
     const s = useT();
-    const { discovered, journal, addToJournal } = useProgress();
+    const { discovered, journal, addToJournal, crew } = useProgress();
     const index = TIMELINE_EVENTS.findIndex(e => e.id === id.toLowerCase());
     const event = TIMELINE_EVENTS[index];
     const x = s.routes.exhibit;
@@ -27,6 +27,7 @@ export function ExhibitPage() {
                 <div className="route-card-links">
                     {TIMELINE_EVENTS[index - 1] && <Link to={`/exhibit/${TIMELINE_EVENTS[index - 1].id}`}>← {yearText(TIMELINE_EVENTS[index - 1])}</Link>}
                     <Link to="/timeline">{x.timeline}</Link>
+                    {crew && <span>★ {x.collectedBy(crew.counts[event.id] ?? 0)}</span>}
                     {TIMELINE_EVENTS[index + 1] && <Link to={`/exhibit/${TIMELINE_EVENTS[index + 1].id}`}>{yearText(TIMELINE_EVENTS[index + 1])} →</Link>}
                 </div>
             </div>

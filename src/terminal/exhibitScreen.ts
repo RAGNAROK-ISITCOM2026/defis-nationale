@@ -1,6 +1,7 @@
-import { TIMELINE_EVENTS, type TimelineEvent } from '../game/data/timelineEvents.ts';
+import { TIMELINE_EVENTS, yearText, type TimelineEvent } from '../game/data/timelineEvents.ts';
 import type { CrewCounts } from '../journal/journalStore.ts';
-import { eraOf } from '../game/achievements/eras.ts';
+import { eraOf, type Era } from '../game/achievements/eras.ts';
+import { milestoneLabel } from '../game/achievements/milestones.ts';
 import { galleryIndex } from '../game/data/exhibitLookup.ts';
 import { CYAN_GRADIENT, GOLD_GRADIENT, SCREEN_WIDTH, bold, box, padEnd, rule, tone, visibleWidth, wrap } from './ansi.ts';
 import { ART_WIDTH, artFor } from './exhibitArt.ts';
@@ -12,6 +13,17 @@ import { TEXT, WEB, localizeEvent, type Lang } from './text.ts';
 /** Journal counts are null when the journal store is unreachable. */
 export interface ExhibitView { event: TimelineEvent; counts: CrewCounts | null }
 
+/** The era's years as the web card prints them, e.g. "2006–2020" or "2027 and beyond". */
+function eraYears(era: Era, lang: Lang): string {
+    const range = WEB[lang].eraRange;
+    if (era.from < -1000) return range.before(era.to + 1);
+    return era.to > 9999 ? range.beyond(era.from) : `${era.from}–${era.to}`;
+}
+
+/** "✶ 2010s LANDMARK": the one exhibit standing for its decade, as badged on the web card. */
+export const landmarkBadge = (event: TimelineEvent, lang: Lang): string =>
+    (milestoneLabel(event.id) ? bold(tone.gold(`✶ ${milestoneLabel(event.id)} ${WEB[lang].card.landmark}`)) : '');
+
 function header(event: TimelineEvent, lang: Lang): string[] {
     const t = TEXT[lang].exhibit;
     const index = TIMELINE_EVENTS.indexOf(event);
@@ -21,10 +33,10 @@ function header(event: TimelineEvent, lang: Lang): string[] {
     const paintArt = isDocumented ? tone.amber : tone.cyan;
     const side = [
         `${tone.dim(t.exhibit)} ${tone.faint(`${String(index + 1).padStart(2, '0')} / ${TIMELINE_EVENTS.length}`)}   ${tone.dim(t.era)} ${ERA_STYLE[era.id].title(WEB[lang].eras[era.id].name.toUpperCase())}`,
-        '',
-        ...bigText(String(event.year), isDocumented ? GOLD_GRADIENT : CYAN_GRADIENT),
+        tone.dim(`${eraYears(era, lang)} · ${WEB[lang].eras[era.id].material}`),
+        ...bigText(yearText(event), isDocumented ? GOLD_GRADIENT : CYAN_GRADIENT),
         `${paintArt(WEB[lang].categories[event.category])}  ${tone.faint('·')}  ${isDocumented ? tone.green(t.documented) : tone.cyan(t.imagined)}`,
-        '',
+        landmarkBadge(event, lang),
         `${rarityPips(event)} ${rarityLabel(event, lang)}`,
         `${tone.dim(t.gallery)} ${gallery} ${tone.faint(`· ${room}`)}`,
     ];
@@ -78,6 +90,27 @@ function quote(description: string, lang: Lang): string[] {
     return lines.map(line => `  ${tone.dim(line)}`);
 }
 
+/** The card's bullet list of key capabilities, when the exhibit has one (doc-agent does). */
+function highlightLines(highlights: string[] | undefined): string[] {
+    if (!highlights?.length) return [];
+    return ['', ...highlights.flatMap(item => wrap(item, 70).map((line, i) => `  ${i ? ' ' : tone.gold('▸')} ${line}`))];
+}
+
+// The museum's characters, by the room they walk in, so each exhibit hears a voice from its own gallery.
+const GALLERY_VOICES = [['yasmine', 'ada'], ['omar', 'karim'], ['lina', 'ada']] as const;
+
+/** One line a museum character says, picked by the exhibit's place in its gallery: "« … » — Ada, holographic guide". */
+function museumVoice(event: TimelineEvent, lang: Lang): string[] {
+    const gallery = galleryIndex(event);
+    const npcs = WEB[lang].npcs;
+    const pool = GALLERY_VOICES[gallery].flatMap(id => npcs[id].lines.map(line => ({ id, line })));
+    const inGallery = TIMELINE_EVENTS.filter(other => galleryIndex(other) === gallery).indexOf(event);
+    const { id, line } = pool[inGallery % pool.length];
+    const role = npcs[id].role;
+    const who = `— ${id.charAt(0).toUpperCase()}${id.slice(1)}, ${role.charAt(0).toLowerCase()}${role.slice(1)}`;
+    return ['', ...wrap(TEXT[lang].exhibit.quote(line), 72).map(part => `  ${tone.cyan(part)}`), `    ${tone.faint(who)}`];
+}
+
 interface ExhibitParts { top: string[]; header: string[]; body: string[] }
 
 function exhibitParts(context: ScreenContext, { event, counts }: ExhibitView): ExhibitParts {
@@ -85,14 +118,16 @@ function exhibitParts(context: ScreenContext, { event, counts }: ExhibitView): E
     // Lookups use the original event; only the visible texts are translated.
     const text = localizeEvent(event, context.lang);
     return {
-        top: [statusBar(context, `${TEXT[context.lang].place.exhibit} · ${event.year}`, counts), ''],
+        top: [statusBar(context, `${TEXT[context.lang].place.exhibit} · ${yearText(event)}`, counts), ''],
         header: box(header(event, context.lang)),
         body: [
             '',
             `  ${bold(text.title)}`,
             ...quote(text.description, context.lang),
+            ...highlightLines(text.highlights),
             '',
             ...wrap(text.detail, 74).map(line => `  ${line}`),
+            ...museumVoice(event, context.lang),
             '',
             ...sourceLines(event, context.lang),
             journalLine(collectedBy, context.lang),

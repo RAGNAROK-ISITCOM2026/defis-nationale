@@ -170,7 +170,7 @@ function App() {
 
             {phase === 'museum' && <MuseumExperience paused={onPage} />}
 
-            {remote && <div className="remote-toast" role="status" key={remote.at}><span>📡 {s.toast.shared}</span><strong>{(() => { const e = TIMELINE_EVENTS.find(x => x.id === remote.id); return e && localize(e).title; })()}</strong><small>{s.toast.addedBy(remote.by)}</small></div>}
+            {remote && <div className="remote-toast" role="status" key={remote.at}><span>📡 {s.toast.shared}</span><strong>{(() => { const e = TIMELINE_EVENTS.find(x => x.id === remote.id); return e && localize(e).title; })()}</strong><small>{s.toast.addedBy(remote.by || s.toast.crew)}</small></div>}
 
             <div className="side-index" aria-hidden="true"><span>{s.chrome.collection}</span><i /><span>{s.chrome.story}</span></div>
             <footer className="bottom-bar"><span>{s.chrome.journey}</span><span>48°51′ N &nbsp; 2°21′ E</span><span>{s.chrome.scroll} <b>↓</b></span></footer>

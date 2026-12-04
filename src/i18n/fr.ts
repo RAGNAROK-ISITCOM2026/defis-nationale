@@ -59,7 +59,7 @@ export const fr: Strings = {
         title1: 'Bienvenue dans', title2: 'l’archive.',
         copy: (name: string) => `Bonne visite, ${name}. Ada, votre guide holographique, vous attend à l’intérieur.`,
     },
-    toast: { shared: 'JOURNAL PARTAGÉ', addedBy: (by: string) => `ajouté par ${by} · +25 points` },
+    toast: { shared: 'JOURNAL PARTAGÉ', addedBy: (by: string) => `ajouté par ${by} · +25 points`, crew: 'l’équipage' },
     chrome: {
         collection: 'COLLECTION 01', story: 'L’HISTOIRE HUMAINE',
         journey: 'UN VOYAGE INTERACTIF À TRAVERS LE TEMPS', scroll: 'FAITES DÉFILER POUR EXPLORER',
@@ -215,6 +215,7 @@ export const fr: Strings = {
             missingLabel: 'ABSENT DE L’ARCHIVE',
             missing: (id: string) => `Aucune pièce nommée « ${id} »`,
             tryPrefix: 'Essayez ', tryMiddle: ' ou parcourez la ', tryLink: 'frise', trySuffix: '.',
+            collectedBy: (n: number) => `collecté par ${n} voyageur${n > 1 ? 's' : ''}`,
             timeline: 'Frise',
         },
         journal: {
@@ -234,6 +235,7 @@ export const fr: Strings = {
             outLabel: 'HORS DE PORTÉE',
             outTitle: 'La capsule ne voyage qu’entre 2006 et 2046.',
             tryPrefix: 'Essayez ', tryOr: ' ou ', trySuffix: '.',
+            crewSolved: (n: number) => `réussi par l’équipage ${n}×`,
             label: 'CHRONOCAPSULE',
             found: (n: number, year: number) => `${n} archive${n > 1 ? 's' : ''} trouvée${n > 1 ? 's' : ''} en ${year}.`,
             nothing: (year: number) => `Rien n’a été enregistré en ${year}. Les archives les plus proches :`,
