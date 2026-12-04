@@ -1,4 +1,4 @@
-import timeline from './timeline.json';
+import timeline from './timeline.json' with { type: 'json' };
 
 export type Category = 'TECHNOLOGY & AI' | 'MEDICINE & BIOTECH' | 'SPACE & ASTRONOMY' | 'PHYSICS' | 'FUTURES';
 
