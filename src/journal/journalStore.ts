@@ -1,7 +1,8 @@
 /**
  * The crew's shared field journal: how many travellers collected each exhibit.
  * This module is the only place that reads or writes journal state. It stores
- * exhibit ids and counters only, never traveller names or any personal data.
+ * exhibit ids, capsule years and counters only, never traveller names or any
+ * personal data.
  */
 export type CrewCounts = Readonly<Record<string, number>>;
 
@@ -9,22 +10,33 @@ export interface JournalStore {
     readCounts(): Promise<CrewCounts>;
     /** Adds one collection for the exhibit and returns its new count. */
     collect(exhibitId: string): Promise<number>;
+    /** Capsule year → how many times the crew solved its challenge. */
+    readWins(): Promise<CrewCounts>;
+    /** Adds one solved challenge for the capsule year and returns its new count. */
+    recordWin(year: number): Promise<number>;
 }
 
 export class JournalUnavailableError extends Error {}
 
 const JOURNAL_KEY = 'chronicle:crew-journal';
+const WINS_KEY = 'chronicle:crew-challenges';
+
+/** Adds one to a counter in a map and returns the new value. */
+function bump(map: Map<string, number>, field: string): number {
+    const next = (map.get(field) ?? 0) + 1;
+    map.set(field, next);
+    return next;
+}
 
 /** Process-local store for `npm test` and local development only. */
 export function createMemoryStore(): JournalStore {
     const counts = new Map<string, number>();
+    const wins = new Map<string, number>();
     return {
         async readCounts() { return Object.fromEntries(counts); },
-        async collect(exhibitId) {
-            const next = (counts.get(exhibitId) ?? 0) + 1;
-            counts.set(exhibitId, next);
-            return next;
-        },
+        async collect(exhibitId) { return bump(counts, exhibitId); },
+        async readWins() { return Object.fromEntries(wins); },
+        async recordWin(year) { return bump(wins, String(year)); },
     };
 }
 
@@ -65,12 +77,14 @@ export function createUpstashStore(config: RestConfig): JournalStore {
     return {
         async readCounts() { return pairsToCounts(await runCommand(config, ['HGETALL', JOURNAL_KEY])); },
         async collect(exhibitId) { return Number(await runCommand(config, ['HINCRBY', JOURNAL_KEY, exhibitId, 1])); },
+        async readWins() { return pairsToCounts(await runCommand(config, ['HGETALL', WINS_KEY])); },
+        async recordWin(year) { return Number(await runCommand(config, ['HINCRBY', WINS_KEY, String(year), 1])); },
     };
 }
 
 function createUnconfiguredStore(reason: string): JournalStore {
     const refuse = async (): Promise<never> => { throw new JournalUnavailableError(reason); };
-    return { readCounts: refuse, collect: refuse };
+    return { readCounts: refuse, collect: refuse, readWins: refuse, recordWin: refuse };
 }
 
 export type Environment = Readonly<Record<string, string | undefined>>;

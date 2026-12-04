@@ -1,9 +1,11 @@
 import { TIMELINE_EVENTS, type TimelineEvent } from '../game/data/timelineEvents.ts';
 import type { CrewCounts } from '../journal/journalStore.ts';
+import { eraOf } from '../game/achievements/eras.ts';
+import { galleryOf } from '../game/data/exhibitLookup.ts';
 import { CYAN_GRADIENT, GOLD_GRADIENT, SCREEN_WIDTH, bold, box, padEnd, rule, tone, visibleWidth, wrap } from './ansi.ts';
 import { ART_WIDTH, artFor } from './exhibitArt.ts';
 import { bigText } from './bigText.ts';
-import { navBar, statusBar, type ScreenContext } from './screens.ts';
+import { ERA_STYLE, navBar, rarityLabel, rarityPips, statusBar, type ScreenContext } from './screens.ts';
 
 /** Journal counts are null when the journal store is unreachable. */
 export interface ExhibitView { event: TimelineEvent; counts: CrewCounts | null }
@@ -11,13 +13,17 @@ export interface ExhibitView { event: TimelineEvent; counts: CrewCounts | null }
 function header(event: TimelineEvent): string[] {
     const index = TIMELINE_EVENTS.indexOf(event);
     const isDocumented = event.kind === 'documented';
-    const room = isDocumented ? 'THE RECENT PAST' : 'FUTURES WING';
+    const era = eraOf(event);
+    const gallery = galleryOf(event);
     const paintArt = isDocumented ? tone.amber : tone.cyan;
     const side = [
-        `${tone.dim('EXHIBIT')} ${tone.faint(`${String(index + 1).padStart(2, '0')} / ${TIMELINE_EVENTS.length}`)}   ${tone.dim('ROOM')} ${tone.faint(room)}`,
+        `${tone.dim('EXHIBIT')} ${tone.faint(`${String(index + 1).padStart(2, '0')} / ${TIMELINE_EVENTS.length}`)}   ${tone.dim('ERA')} ${ERA_STYLE[era.id].title(era.name.toUpperCase())}`,
         '',
         ...bigText(String(event.year), isDocumented ? GOLD_GRADIENT : CYAN_GRADIENT),
         `${paintArt(event.category)}  ${tone.faint('·')}  ${isDocumented ? tone.green('✓ DOCUMENTED') : tone.cyan('◌ IMAGINED')}`,
+        '',
+        `${rarityPips(event)} ${rarityLabel(event)}`,
+        `${tone.dim('GALLERY')} ${gallery.name} ${tone.faint(`· ${gallery.room}`)}`,
     ];
     const art = artFor(event.category);
     const rows = Math.max(art.length, side.length);

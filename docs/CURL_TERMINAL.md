@@ -151,11 +151,11 @@ and the browser got the normal site with status 200.
 | | Before (`38c8039`) | After |
 |---|---|---|
 | `curl` on `/` | empty HTML shell | 80-column home screen with logo, pitch and commands |
-| Screens for curl | none | home, timeline, 14 exhibit pages, journal, time-jump animation |
+| Screens for curl | none | home, timeline, 36 exhibit pages, journal, crew profile, time-jump animation with a capsule challenge |
 | Server code | none (static only) | Vercel Routing Middleware |
 | Journal | per browser tab, lost on reload | shared crew journal in Redis, visible to curl and the 3D museum |
 | Website for browsers | the 3D museum | the same 3D museum, plus crew counts |
-| Tests | none | 18 `node:test` checks tied to the challenge rules |
+| Tests | none | 25 `node:test` checks tied to the challenge rules |
 | New npm dependencies | — | none |
 
 ---
@@ -217,26 +217,40 @@ not only `curl`. Paths that contain a dot (`/assets/index-….js`, `/style.css`,
 Each URL path is one screen. Every screen is a **pure function that returns an
 array of lines**. It does no I/O, so tests can check it as plain strings.
 
-Every screen except the capsule shares the same frame, a layout inspired by
-terminal dashboards such as `htop`/`abtop`:
+Every screen shares the same frame (the capsule opens with its animation
+instead of the status bar), a layout inspired by terminal dashboards such as
+`htop`/`abtop`:
 
-- **status bar** (first line): `◆ CHRONICLE ARCHIVE › TIMELINE … ◷ 01:50 Paris  14 ◆  6 ★`,
+- **status bar** (first line): `◆ CHRONICLE ARCHIVE › TIMELINE … ◷ 01:50 Paris  36 ◆  6 ★`,
   i.e. where you are, the Paris clock, the exhibit count and, when the screen
   already read the journal, the total number of collections;
 - **numbered panels** (`¹MISSION`, `²ARCHIVE`, `³COMMANDS`, …): rounded frames with
   the section title in the top border, sometimes two half-width panels side by side;
-- **route bar** (last line): every route, with the current one lit. It uses
+- **route bar** (last line): all six routes, with the current one lit. It uses
   concrete paths (`/exhibit/higgs`, `/capsule/2046`), never `<placeholders>`, so it
   can be pasted and the root never contains anything that looks like an HTML tag.
+  Six routes only fit 80 columns with two-space gaps, so `?plain` is listed in
+  the home `³COMMANDS` panel instead.
+
+The screens carry the same content as the web routes: the timeline's **eras**
+and **rarity** (`src/game/achievements/eras.ts`), the exhibit's **gallery**
+(`galleryOf` in `exhibitLookup.ts`), the capsule's records, challenge and
+2046 finale (`capsuleQuestion` in `challenges.ts`), and the profile's points
+and ranks (`src/game/state/scoring.ts`). Each of those has one owner that the
+web pages and the terminal both import. curl has no traveller of its own, so
+nothing is "sealed": every record is shown, and the shared journal stands for
+what the crew has recovered.
 
 | Command | Screen | File |
 |---|---|---|
 | `curl SITE` or `/help` | Home: gold title band, a pixel-art hero (a time portal over the Paris skyline at dusk) with its violet caption band, block-letter logo, `¹MISSION` pitch beside `²ARCHIVE` stats, `³COMMANDS` table. Does not read the journal, so the elimination route never waits on Redis | `src/terminal/screens.ts` |
-| `curl SITE/timeline` | Axis 2006 → 2046 with a braille sparkline of journal counts above it, then two tables (recent past, futures wing) with a ★ column; the 2026 "you are here" row is highlighted | `src/terminal/screens.ts` |
-| `curl SITE/exhibit/higgs` or `/exhibit/2012` | One exhibit: ASCII art for its category, big year, text, source, crew stars (★ collected, ☆ empty), prev/next (the timeline at either end) | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` |
+| `curl SITE/timeline` | `¹THE LIVING TIMELINE`: axis 2006 → 2046 with a braille sparkline of journal counts above it and "N / 36 achievements recovered by the crew"; then one room per era (Early Digital Age, The Connected Present, Future Projection) with rarity pips (◆ filled, ◇ empty) and a ★ column; the 2026 "you are here" row closes the Connected Present | `src/terminal/screens.ts` |
+| `curl SITE/exhibit/higgs` or `/exhibit/2012` | One exhibit: ASCII art for its category, era, big year, rarity with its note, gallery, text, source, crew stars (★ collected, ☆ empty), prev/next (the timeline at either end) | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` |
 | `curl SITE/journal` | The crew's shared journal: `¹PROGRESS` and `²BY WING` panels, `³COLLECTED` table with gradient bars, `⁴STILL IN THE ARCHIVE` | `src/terminal/journalScreen.ts` |
 | `curl -d "id=higgs" SITE/journal` | Same journal, topped by a red "ARCHIVED" stamp; the collected row is highlighted with `+1` | `src/terminal/journalScreen.ts` |
-| `curl SITE/capsule/2046` | Time-jump animation, then the exhibit you land on | `src/terminal/capsule.ts` |
+| `curl SITE/capsule/2046` | Time-jump animation, the era and the exhibit you land on, then `¹RECORDS` (that year's, or the two nearest), `²CAPSULE CHALLENGE` with numbered choices and how often the crew solved it; at 2046, the "TO BE CONTINUED · Chapter II · The Multiverse" finale | `src/terminal/capsule.ts` |
+| `curl -d "answer=4" SITE/capsule/2046` | The verdict, every choice marked ✓/✕; a correct answer is saved to the shared crew record. The answer may be the number or the text; anything else is a 400 | `src/terminal/capsule.ts` |
+| `curl SITE/profile` | The crew's profile: `¹TRAVELLER` rank, `²TOTAL SCORE` with progress to the next rank, `³STATS`, `⁴FIELDS OF DISCOVERY` bars, `⁵HOW TO EARN POINTS` | `src/terminal/profileScreen.ts` |
 | any other path | 404 with the command list | `src/terminal/screens.ts` |
 
 Add `?plain` to any URL to strip all colour codes.
@@ -350,8 +364,14 @@ The "interaction" level requires an action that changes state and shows on
 - **Why Upstash over REST:** the store sends commands as JSON with plain
   `fetch` (`["HINCRBY", key, id, 1]`, `["HGETALL", key]`), so **no new npm
   dependency**.
-- **What is stored:** exhibit ids and counters only. No traveller names, no
+- **What is stored:** exhibit ids and counters only
+  (`chronicle:crew-journal`), and capsule years with how often the crew solved
+  their challenge (`chronicle:crew-challenges`). No traveller names, no
   personal data.
+- **Capsule challenges:** the question is seeded by the year, so the one
+  `GET /capsule/<year>` shows is the one `POST` checks. Only a correct answer
+  writes (`HINCRBY chronicle:crew-challenges 2046 1`). `/profile` scores each
+  solved year once, with the web's own rules (`scoring.ts`).
 - **Validation:** an id (or a year) must match an exhibit in `timelineEvents.ts`,
   otherwise you get a 400 and nothing is written. That keeps arbitrary keys out
   of Redis.
@@ -378,6 +398,7 @@ counts on every request.
 |---|---|---|
 | Journal **read** fails | The screen still renders, with "journal unreachable" | The rest of the archive doesn't need the journal |
 | Journal **write** fails | 503, "nothing was saved", **no stamp** | Never show a stamp for a collection that didn't happen |
+| Saving a correct capsule answer fails | 503, "your answer was not saved", **no ✓** | Never show a win the crew record doesn't hold |
 | Web API unreachable (plain `vite` dev, offline) | The museum keeps working on its local journal | The web app must not depend on the terminal backend |
 | Terminal code throws or fails to load | Browsers still get the site; curl gets a 500 with the error message | A broken terminal must never take the website down |
 | Redis slow | Each call times out after 3 s | Keeps every answer under the 10 s rule |
@@ -446,10 +467,14 @@ other way round.
 | capsule total delay < 7 s | 10 s limit |
 | the tunnel shows each year once and ends on the destination; the star field has no fixed first column | animation regressions |
 | `?plain` exhibit shows `☆` for empty stars | meaning without colour |
-| every screen but the capsule starts with the status bar and ends with the route bar | consistent journey |
+| every screen ends with the route bar, and all but the capsule start with the status bar | consistent journey |
+| the timeline has the three era rooms and ◆ rarity in `?plain`; an exhibit names its era, rarity and gallery | same content as the web |
+| the capsule shows records and a challenge; only 2046 shows the finale | same content as the web |
+| a wrong answer writes nothing; a correct one is saved, shows on the capsule and scores on `/profile`; a non-choice is a 400; a store outage fails closed | interaction, failure behaviour |
 | the home hero is 15 rows of pixel art that reset their colours, and is left out with `?plain` | flair stays readable |
 | on Vercel without credentials, the journal refuses instead of faking state | shared state is real |
 | browser → `x-middleware-next: 1`, assets pass through, curl → terminal | regression for the 500 |
+| `/capsule/2046` and `/profile` answer through the middleware | every import has a `.ts` extension (Vercel runs it unbundled) |
 
 ---
 
@@ -466,11 +491,13 @@ other way round.
 | `src/terminal/screens.ts` | Home, timeline, 404, command list |
 | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` | Exhibit page and one ASCII drawing per category |
 | `src/terminal/journalScreen.ts` | Journal, ARCHIVED stamp, bars |
-| `src/terminal/capsule.ts` | Append-only time-jump animation |
+| `src/terminal/capsule.ts` | Append-only time-jump animation, records, capsule challenge and its answer screen |
+| `src/terminal/profileScreen.ts` | The crew profile |
+| `src/game/state/scoring.ts` | Points, ranks and the score, shared with the web profile |
 | `src/journal/journalStore.ts` | Storage adapter: Upstash REST, memory, unconfigured |
 | `src/journal/journalApi.ts` | `GET/POST /api/journal` for the web |
 | `src/journal/journalClient.ts` | Browser client for that API |
-| `src/game/data/exhibitLookup.ts` | Find an exhibit by id or year; the exhibit a jump lands on |
+| `src/game/data/exhibitLookup.ts` | Find an exhibit by id or year; the exhibit a jump lands on; its gallery |
 | `scripts/serve-terminal.ts` | Local stand-in for Vercel |
 | `tests/*.test.ts` | Checks above |
 
@@ -479,7 +506,7 @@ other way round.
 | Level | Points | Where |
 |---|---|---|
 | Home (elimination) | — | `/`: app name, 3-line pitch, command list, no HTML |
-| Journey | 6 | `/timeline`, `/exhibit/<id or year>`, `/journal`, `/capsule/<year>`, real content from `timelineEvents.ts` |
-| Interaction | 6 | `curl -d "id=…" /journal` ↔ museum "Add story to journal", one shared Redis journal |
+| Journey | 6 | `/timeline`, `/exhibit/<id or year>`, `/journal`, `/capsule/<year>`, `/profile`, real content from `timelineEvents.ts` |
+| Interaction | 6 | `curl -d "id=…" /journal` ↔ museum "Add story to journal", one shared Redis journal; `curl -d "answer=…" /capsule/<year>` saves to the shared crew record that `/profile` scores |
 | Flair | 6 | dashboard layout (status bar, numbered panels, route bar, highlighted rows, braille sparkline, gradient bars), gradient block logo, category ASCII art, colour roles, timeline axis, ARCHIVED stamp, bars, streamed time-jump tunnel |
 | Link to the national theme | 2 | the terminal *is* the museum of human achievement 2006 ↔ 2046: same exhibits, sources, imagined futures |

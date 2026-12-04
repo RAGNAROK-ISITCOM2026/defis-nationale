@@ -24,3 +24,13 @@ test('curl gets the terminal home screen', async () => {
     assert.equal(response.headers.get('x-middleware-next'), null);
     assert.match(await response.text(), /COMMANDS/);
 });
+
+// Vercel loads the middleware without a bundler, so every import on the
+// capsule path (challenges.ts, scoring.ts) needs an explicit .ts extension.
+test('curl reaches the capsule challenge and the profile through the middleware', async () => {
+    for (const [path, expected] of [['/capsule/2046', /CAPSULE CHALLENGE/], ['/profile', /HOW TO EARN POINTS/]] as const) {
+        const response = await middleware(new Request(`${SITE}${path}`, { headers: { accept: '*/*', 'user-agent': 'curl/8.5.0' } }));
+        assert.equal(response.status, 200, path);
+        assert.match(await response.text(), expected, path);
+    }
+});

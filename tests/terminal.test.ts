@@ -4,7 +4,7 @@ import { routeTerminal, wantsTerminal } from '../src/terminal/router.ts';
 import { routeJournalApi } from '../src/journal/journalApi.ts';
 import { JournalUnavailableError, createMemoryStore, storeFromEnv, type JournalStore } from '../src/journal/journalStore.ts';
 import { SCREEN_WIDTH, stripAnsi, visibleWidth } from '../src/terminal/ansi.ts';
-import { capsuleFrames } from '../src/terminal/capsule.ts';
+import { capsuleChallenge, capsuleFrames } from '../src/terminal/capsule.ts';
 import { TIMELINE_EVENTS } from '../src/game/data/timelineEvents.ts';
 
 // A realistic Vercel hostname, so width checks cover long copy-pastable commands.
@@ -22,9 +22,11 @@ const post = (path: string, body: string, store: JournalStore) => routeTerminal(
 const brokenStore: JournalStore = {
     readCounts: async () => { throw new JournalUnavailableError('down'); },
     collect: async () => { throw new JournalUnavailableError('down'); },
+    readWins: async () => { throw new JournalUnavailableError('down'); },
+    recordWin: async () => { throw new JournalUnavailableError('down'); },
 };
 
-const SCREENS = ['/', '/help', '/timeline', '/journal', '/capsule/2046', '/capsule/2006', '/nowhere',
+const SCREENS = ['/', '/help', '/timeline', '/journal', '/profile', '/capsule/2046', '/capsule/2006', '/capsule/2030', '/nowhere',
     ...TIMELINE_EVENTS.map(event => `/exhibit/${event.id}`)];
 
 test('curl gets the terminal, browsers get the site', () => {
@@ -117,12 +119,70 @@ test('exhibit stars keep their meaning without colour', async () => {
     assert.match(await (await get('/exhibit/higgs?plain', store)).text(), /JOURNAL ★☆{7} collected by 1/);
 });
 
-test('every screen opens with the status bar and ends with the route bar', async () => {
-    for (const path of SCREENS.filter(path => !path.startsWith('/capsule'))) {
+test('every screen ends with the route bar, and all but the capsule open with the status bar', async () => {
+    for (const path of SCREENS) {
         const lines = stripAnsi(await (await get(path)).text()).split('\n').filter(line => line.trim());
-        assert.match(lines[0], /◆ CHRONICLE ARCHIVE/, path);
-        assert.match(lines.at(-1) ?? '', /\/timeline .*\/journal .*\/capsule\/2046 +\?plain$/, path);
+        if (!path.startsWith('/capsule')) assert.match(lines[0], /◆ CHRONICLE ARCHIVE/, path);
+        assert.match(lines.at(-1) ?? '', /\/timeline .*\/journal .*\/capsule\/2046 .*\/profile$/, path);
     }
+});
+
+test('the timeline is grouped by era and shows rarity without colour', async () => {
+    const text = await (await get('/timeline?plain')).text();
+    for (const era of ['EARLY DIGITAL AGE', 'THE CONNECTED PRESENT', 'FUTURE PROJECTION']) assert.match(text, new RegExp(era));
+    assert.match(text, /2012 ● PHYSICS +Higgs boson discovered at C… ◆◆◆◆ higgs/);
+});
+
+test('an exhibit names its era, rarity and gallery', async () => {
+    const text = await (await get('/exhibit/higgs?plain')).text();
+    assert.match(text, /ERA EARLY DIGITAL AGE/);
+    assert.match(text, /◆◆◆◆ LEGENDARY · changed how humanity lives/);
+    assert.match(text, /GALLERY Digital Dawn gallery · first room/);
+});
+
+test('the capsule lists the year\'s records and its challenge; only 2046 is to be continued', async () => {
+    const finale = await (await get('/capsule/2046?plain')).text();
+    assert.match(finale, /RECORDS · 2046/);
+    assert.match(finale, /CAPSULE CHALLENGE · \+\d+/);
+    assert.match(finale, /Chapter II · The Multiverse/);
+    const middle = await (await get('/capsule/2035?plain')).text();
+    assert.match(middle, /nothing recorded in 2035 · the nearest records/);
+    assert.doesNotMatch(middle, /Multiverse/);
+});
+
+test('a correct capsule answer is saved to the shared crew record and scores on /profile', async () => {
+    const store = createMemoryStore();
+    const challenge = capsuleChallenge(2046);
+    assert.ok(challenge);
+    const wrong = challenge.options.findIndex(option => option !== challenge.answer) + 1;
+    assert.match(stripAnsi(await (await post('/capsule/2046', `answer=${wrong}`, store)).text()), /Not quite/);
+    assert.deepEqual(await store.readWins(), {});
+
+    const right = await post('/capsule/2046', `answer=${encodeURIComponent(challenge.answer)}`, store);
+    assert.match(stripAnsi(await right.text()), /CORRECT · \+\d+ for the crew/);
+    assert.deepEqual(await store.readWins(), { 2046: 1 });
+    assert.match(stripAnsi(await (await get('/capsule/2046', store)).text()), /solved by the crew 1×/);
+
+    await post('/journal', 'id=higgs', store);
+    const profile = stripAnsi(await (await get('/profile', store)).text());
+    assert.match(profile, new RegExp(`${125 + challenge.points} pts`));
+    assert.match(profile, /CHALLENGES 1/);
+});
+
+test('a capsule answer that is not a choice is refused and saves nothing', async () => {
+    const store = createMemoryStore();
+    assert.equal((await post('/capsule/2046', 'answer=9', store)).status, 400);
+    assert.equal((await post('/capsule/2046', '', store)).status, 400);
+    assert.deepEqual(await store.readWins(), {});
+});
+
+test('a correct answer during a store outage fails closed', async () => {
+    const challenge = capsuleChallenge(2046);
+    assert.ok(challenge);
+    const response = await post('/capsule/2046', `answer=${encodeURIComponent(challenge.answer)}`, brokenStore);
+    assert.equal(response.status, 503);
+    assert.doesNotMatch(await response.text(), /CORRECT/);
+    assert.match(stripAnsi(await (await get('/profile', brokenStore)).text()), /unreachable/);
 });
 
 test('the home hero is pixel art in colour and left out with ?plain', async () => {
