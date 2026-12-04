@@ -47,7 +47,7 @@ test('the root names the app, has no HTML and lists the commands', async () => {
     const text = stripAnsi(await (await get('/')).text());
     assert.doesNotMatch(text, /<[a-z!/]/i);
     assert.match(text, /History is still happening/);
-    for (const path of ['/timeline', '/exhibit/', '/journal', '/capsule/']) assert.ok(text.includes(path), path);
+    for (const path of ['/timeline', '/exhibit/higgs', '/journal', '/capsule/2046', '/profile']) assert.ok(text.includes(`curl ${SITE}${path}`), path);
 });
 
 test('a curl POST changes state that the web API then reads, and back', async () => {

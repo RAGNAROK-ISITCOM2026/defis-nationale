@@ -60,15 +60,16 @@ export function navBar(current?: Place): string[] {
 
 interface Command { usage: string; purpose: string }
 
-export function commandList({ host }: ScreenContext): Command[] {
+/** Full https:// links, the same URLs a browser opens on the website, so each one can be clicked or pasted. */
+export function commandList({ origin }: ScreenContext): Command[] {
     return [
-        { usage: `curl ${host}/timeline`, purpose: 'the whole timeline' },
-        { usage: `curl ${host}/exhibit/higgs`, purpose: 'one exhibit, up close' },
-        { usage: `curl ${host}/journal`, purpose: 'the crew\'s shared journal' },
-        { usage: `curl -d "id=higgs" ${host}/journal`, purpose: 'collect a story' },
-        { usage: `curl ${host}/capsule/2046`, purpose: `engage the time drive ${tone.gold('✦')}` },
-        { usage: `curl ${host}/profile`, purpose: 'the crew\'s score and rank' },
-        { usage: `curl ${host}/?plain`, purpose: 'any screen, without colours' },
+        { usage: `curl ${origin}/timeline`, purpose: 'the whole timeline' },
+        { usage: `curl ${origin}/exhibit/higgs`, purpose: 'one exhibit, up close' },
+        { usage: `curl ${origin}/journal`, purpose: 'the crew\'s shared journal' },
+        { usage: `curl -d "id=higgs" ${origin}/journal`, purpose: 'collect a story' },
+        { usage: `curl ${origin}/capsule/2046`, purpose: `engage the time drive ${tone.gold('✦')}` },
+        { usage: `curl ${origin}/profile`, purpose: 'the crew\'s score and rank' },
+        { usage: `curl ${origin}/?plain`, purpose: 'any screen, without colours' },
     ];
 }
 

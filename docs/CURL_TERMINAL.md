@@ -256,7 +256,10 @@ what the crew has recovered.
 Add `?plain` to any URL to strip all colour codes.
 
 The commands printed on screen use the real host of the request (`url.host`),
-so the jury can copy and paste them.
+so the jury can copy and paste them. The home `³COMMANDS` panel (also shown on
+the 404 page) prints full links instead (`url.origin`, e.g.
+`curl https://ragnarok.buildcom.tn/timeline`): the same URLs a browser opens
+on the website.
 
 ### Layout rules (`src/terminal/ansi.ts`)
 
