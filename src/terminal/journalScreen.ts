@@ -4,7 +4,7 @@ import {
     CYAN_GRADIENT, GOLD_GRADIENT, PANEL_INNER, bold, box, center, gradientMeter, highlightRow, numbered,
     padEnd, sideBySide, tone, truncate, wrap,
 } from './ansi.ts';
-import { navBar, statusBar, totalCollections, type ScreenContext } from './screens.ts';
+import { hintLines, navBar, statusBar, totalCollections, type ScreenContext } from './screens.ts';
 
 export interface JournalView {
     /** Null when the journal store is unreachable. */
@@ -77,10 +77,10 @@ function collectedRow({ event, count }: Ranked, most: number, collected?: Journa
     return [highlightRow(padEnd(`►${row.slice(1)}`, PANEL_INNER)), `  ${tone.faint('└')} ${tone.dim(`just stamped · collection #${count}`)}`];
 }
 
-function collectedPanel(ranked: Ranked[], { host }: ScreenContext, collected?: JournalView['collected']): string[] {
+function collectedPanel(ranked: Ranked[], { origin }: ScreenContext, collected?: JournalView['collected']): string[] {
     const title = numbered(3, 'COLLECTED');
     if (!ranked.length) {
-        return box([tone.dim('The journal is still empty. Be the first:'), `curl ${tone.amber(`-d "id=higgs" ${host}/journal`)}`], { title });
+        return box([tone.dim('The journal is still empty. Be the first:'), `curl ${tone.amber(`-d "id=higgs" ${origin}/journal`)}`], { title });
     }
     const most = ranked[0].count;
     return box([COLLECTED_HEADER, ...ranked.flatMap(row => collectedRow(row, most, collected))], { title });
@@ -108,7 +108,7 @@ export function journalScreen(context: ScreenContext, { counts, collected }: Jou
         ...(collected ? stamp(collected) : []),
         ...body,
         `  ${tone.green('●')} ${tone.dim('also in the 3D museum →')} ${tone.link(context.origin)}`,
-        `  ${tone.dim('add a story →')} curl ${tone.amber(`-d "id=<id>" ${context.host}/journal`)}`,
+        ...hintLines(tone.dim('collect →'), `curl ${tone.amber(`-d "id=higgs" ${context.origin}/journal`)}`),
         ...navBar('journal'),
     ];
 }

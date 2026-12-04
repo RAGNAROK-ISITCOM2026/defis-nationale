@@ -5,7 +5,7 @@ import { galleryOf } from '../game/data/exhibitLookup.ts';
 import { CYAN_GRADIENT, GOLD_GRADIENT, SCREEN_WIDTH, bold, box, padEnd, rule, tone, visibleWidth, wrap } from './ansi.ts';
 import { ART_WIDTH, artFor } from './exhibitArt.ts';
 import { bigText } from './bigText.ts';
-import { ERA_STYLE, navBar, rarityLabel, rarityPips, statusBar, type ScreenContext } from './screens.ts';
+import { ERA_STYLE, hintLines, navBar, rarityLabel, rarityPips, statusBar, type ScreenContext } from './screens.ts';
 
 /** Journal counts are null when the journal store is unreachable. */
 export interface ExhibitView { event: TimelineEvent; counts: CrewCounts | null }
@@ -54,6 +54,18 @@ function navigation(event: TimelineEvent): string {
     return `  ${padEnd(left, SCREEN_WIDTH - 2 - visibleWidth(right))}${right}`;
 }
 
+/**
+ * The collect command. With a long host and a long id even the wrapped command
+ * passes 80 columns; collecting by year works too, so the year is used then,
+ * when no other exhibit shares it.
+ */
+function collectHint(event: TimelineEvent, origin: string): string[] {
+    const command = (token: string) => tone.amber(`curl -d "id=${token}" ${origin}/journal`);
+    const isYearUnique = TIMELINE_EVENTS.filter(other => other.year === event.year).length === 1;
+    const fits = visibleWidth(`  ${command(event.id)}`) <= SCREEN_WIDTH;
+    return hintLines(tone.faint('COLLECT'), command(fits || !isYearUnique ? event.id : String(event.year)));
+}
+
 function quote(description: string): string[] {
     const lines = wrap(`“${description}”`, 74);
     return lines.map(line => `  ${tone.dim(line)}`);
@@ -73,7 +85,7 @@ export function exhibitScreen(context: ScreenContext, { event, counts }: Exhibit
         '',
         ...sourceLines(event),
         journalLine(collectedBy),
-        `  ${tone.faint('COLLECT')} ${tone.amber(`curl -d "id=${event.id}" …/journal`)}`,
+        ...collectHint(event, context.origin),
         '',
         rule(),
         navigation(event),

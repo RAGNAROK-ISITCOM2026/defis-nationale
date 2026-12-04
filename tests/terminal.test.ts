@@ -47,6 +47,9 @@ test('the root names the app, has no HTML and lists the commands', async () => {
     const text = stripAnsi(await (await get('/')).text());
     assert.doesNotMatch(text, /<[a-z!/]/i);
     assert.match(text, /History is still happening/);
+    const mission = text.split('\n');
+    const start = mission.findIndex(line => line.includes('MISSION'));
+    assert.equal(mission.slice(start + 1).findIndex(line => line.startsWith('╰')), 3, 'the purpose takes exactly three lines');
     for (const path of ['/timeline', '/exhibit/higgs', '/journal', '/capsule/2046', '/profile']) assert.ok(text.includes(`curl ${SITE}${path}`), path);
 });
 
@@ -117,6 +120,14 @@ test('exhibit stars keep their meaning without colour', async () => {
     assert.match(await (await get('/exhibit/higgs?plain', store)).text(), /JOURNAL ☆{8} collected by 0/);
     await post('/journal', 'id=higgs', store);
     assert.match(await (await get('/exhibit/higgs?plain', store)).text(), /JOURNAL ★☆{7} collected by 1/);
+});
+
+test('every printed curl command is a full https:// link, never a bare host or a placeholder', async () => {
+    for (const path of SCREENS) {
+        const text = stripAnsi(await (await get(path)).text());
+        assert.doesNotMatch(text, /curl (-d "[^"]*" )?(?!https:\/\/)[a-z0-9.-]+\.[a-z]{2,}\//i, path);
+        assert.doesNotMatch(text, /<[a-z][^>]*>/i, path);
+    }
 });
 
 test('every screen ends with the route bar, and all but the capsule open with the status bar', async () => {

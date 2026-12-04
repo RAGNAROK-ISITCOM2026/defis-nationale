@@ -4,7 +4,7 @@ import { POINTS, computeScore, rankFor, totalIn } from '../game/state/scoring.ts
 import type { CrewCounts } from '../journal/journalStore.ts';
 import { GOLD_GRADIENT, bold, box, gradientMeter, numbered, padEnd, sideBySide, tone } from './ansi.ts';
 import { MAX_YEAR, MIN_YEAR, capsuleChallenge } from './capsule.ts';
-import { navBar, statusBar, totalCollections, type ScreenContext } from './screens.ts';
+import { hintLines, navBar, statusBar, totalCollections, type ScreenContext } from './screens.ts';
 
 /**
  * /profile for curl. A terminal has no traveller of its own, so this is the
@@ -96,8 +96,8 @@ export function profileScreen(context: ScreenContext, { counts, wins }: ProfileV
         statusBar(context, 'PROFILE', counts),
         '',
         ...body,
-        `  ${tone.dim('collect →')} curl ${tone.amber(`-d "id=higgs" ${context.host}/journal`)}`,
-        `  ${tone.dim('solve   →')} curl ${tone.amber(`-d "answer=1" ${context.host}/capsule/2046`)}`,
+        ...hintLines(tone.dim('collect →'), `curl ${tone.amber(`-d "id=higgs" ${context.origin}/journal`)}`),
+        ...hintLines(tone.dim('solve   →'), `curl ${tone.amber(`-d "answer=1" ${context.origin}/capsule/2046`)}`),
         ...navBar('profile'),
     ];
 }

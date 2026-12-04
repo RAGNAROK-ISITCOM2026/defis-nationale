@@ -8,7 +8,7 @@ import {
     truncate, visibleWidth, wrap,
 } from './ansi.ts';
 import { bigText } from './bigText.ts';
-import { ERA_STYLE, marker, navBar, rarityPips, statusBar, type ScreenContext } from './screens.ts';
+import { ERA_STYLE, hintLines, marker, navBar, rarityPips, statusBar, type ScreenContext } from './screens.ts';
 
 /** One printed line and how long to wait after it, in milliseconds. */
 export interface Frame { line: string; delayMs: number }
@@ -72,14 +72,7 @@ function launch(target: number): Frame[] {
     ];
 }
 
-/** The follow-up command; it drops under its label when a long host and id would pass 80 columns. */
-function readInFull(host: string, id: string): string[] {
-    const label = `  ${tone.dim('read it in full →')}`;
-    const command = `curl ${tone.amber(`${host}/exhibit/${id}`)}`;
-    return visibleWidth(`${label} ${command}`) <= SCREEN_WIDTH ? [`${label} ${command}`] : [label, `  ${command}`];
-}
-
-function arrival(target: number, { host }: ScreenContext): Frame[] {
+function arrival(target: number, { origin }: ScreenContext): Frame[] {
     const event = exhibitForYear(target);
     const isDocumented = event.kind === 'documented';
     const accent = isDocumented ? tone.gold : tone.cyan;
@@ -97,7 +90,7 @@ function arrival(target: number, { host }: ScreenContext): Frame[] {
         { line: center(`${accent('◌')} ${tone.dim('ARRIVAL CONFIRMED')} ${tone.faint('·')} ${accent(`nearest exhibit: ${event.id}`)}`), delayMs: 0 },
         { line: '', delayMs: 0 },
         ...card.map(line => ({ line, delayMs: 30 })),
-        ...readInFull(host, event.id).map(line => ({ line, delayMs: 0 })),
+        ...hintLines(tone.dim('read it in full →'), `curl ${tone.amber(`${origin}/exhibit/${event.id}`)}`).map(line => ({ line, delayMs: 0 })),
         { line: '', delayMs: 0 },
     ];
 }
@@ -135,14 +128,20 @@ function solvedLine(year: number, wins: CrewCounts | null | undefined): string {
     return solved ? `${tone.green('✓')} ${tone.dim(`solved by the crew ${solved}×`)}` : tone.dim('no one in the crew has solved it yet');
 }
 
-function challengePanel(year: number, host: string, wins: CrewCounts | null | undefined): string[] {
+/** The answer command inside the panel, under its label when a long origin leaves no room beside it. */
+function answerHint(command: string): string[] {
+    const line = `${tone.dim('answer →')} ${command}`;
+    return visibleWidth(line) <= PANEL_INNER ? [line] : [tone.dim('answer →'), command];
+}
+
+function challengePanel(year: number, origin: string, wins: CrewCounts | null | undefined): string[] {
     const challenge = capsuleChallenge(year);
     if (!challenge) return [];
     const lines = [
         ...wrap(challenge.prompt, PANEL_INNER).map(bold),
         ...challenge.options.map((option, i) => `  ${tone.gold(String(i + 1))} ${tone.faint('▸')} ${truncate(option, PANEL_INNER - 6)}`),
         '',
-        `${tone.dim('answer →')} curl ${tone.amber(`-d "answer=1" ${host}/capsule/${year}`)}`,
+        ...answerHint(`curl ${tone.amber(`-d "answer=1" ${origin}/capsule/${year}`)}`),
         solvedLine(year, wins),
     ].filter((line, i, all) => line !== '' || i < all.length - 1);
     return box(lines, { title: numbered(2, `CAPSULE CHALLENGE · +${challenge.points}`) });
@@ -164,10 +163,10 @@ function toBeContinued(): string[] {
     ];
 }
 
-function landing(target: number, { host }: ScreenContext, wins: CrewCounts | null | undefined): Frame[] {
+function landing(target: number, { origin }: ScreenContext, wins: CrewCounts | null | undefined): Frame[] {
     const lines = [
         ...recordsPanel(target),
-        ...challengePanel(target, host, wins),
+        ...challengePanel(target, origin, wins),
         ...(target === MAX_YEAR ? toBeContinued() : []),
         ...navBar('capsule'),
     ];
@@ -212,8 +211,8 @@ export function answerScreen(context: ScreenContext, { year, challenge, picked, 
         statusBar(context, `CAPSULE · ${year}`),
         '',
         ...box(lines, { color: isRight ? tone.green : tone.red, title: numbered(1, `CAPSULE CHALLENGE · ${year}`) }),
-        `  ${tone.dim('crew score →')} curl ${tone.amber(`${context.host}/profile`)}`,
-        ...(isRight ? [] : [`  ${tone.dim('try another year →')} curl ${tone.amber(`${context.host}/capsule/2012`)}`]),
+        ...hintLines(tone.dim('crew score →'), `curl ${tone.amber(`${context.origin}/profile`)}`),
+        ...(isRight ? [] : hintLines(tone.dim('try another year →'), `curl ${tone.amber(`${context.origin}/capsule/2012`)}`)),
         ...navBar('capsule'),
     ];
 }

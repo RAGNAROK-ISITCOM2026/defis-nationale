@@ -3,7 +3,7 @@ import { ERAS, RARITY, eraOf, rarityOf, type EraId } from '../game/achievements/
 import type { CrewCounts } from '../journal/journalStore.ts';
 import {
     CYAN_GRADIENT, GOLD_GRADIENT, PANEL_INNER, SCREEN_WIDTH, band, bold, box, center, gradientMeter, highlightRow,
-    numbered, padEnd, paint, sideBySide, sparkGlyph, tone, truncate, visibleWidth, wrap, type Paint,
+    numbered, padEnd, paint, sparkGlyph, tone, truncate, visibleWidth, type Paint,
 } from './ansi.ts';
 import { bigText } from './bigText.ts';
 import { parisPortalHero } from './pixelArt.ts';
@@ -58,6 +58,16 @@ export function navBar(current?: Place): string[] {
     return [tone.faint('─'.repeat(SCREEN_WIDTH)), ` ${items.join('  ')}`, ''];
 }
 
+/**
+ * A labelled, pasteable command, e.g. "  collect → curl -d … https://host/journal".
+ * Full https:// links are long, so the command drops under its label when the
+ * pair would pass 80 columns.
+ */
+export function hintLines(label: string, command: string): string[] {
+    const line = `  ${label} ${command}`;
+    return visibleWidth(line) <= SCREEN_WIDTH ? [line] : [`  ${label}`, `  ${command}`];
+}
+
 interface Command { usage: string; purpose: string }
 
 /** Full https:// links, the same URLs a browser opens on the website, so each one can be clicked or pasted. */
@@ -88,6 +98,13 @@ function renderCommands(commands: Command[], width: number): string[] {
 const commandsPanel = (context: ScreenContext, index: number) =>
     box(renderCommands(commandList(context), PANEL_INNER), { title: numbered(index, 'COMMANDS') });
 
+/** The six archive facts as three rows of two columns, so the panel can span the screen under MISSION. */
+function archivePanel(index: number): string[] {
+    const facts = archivePanelLines();
+    const rows = Array.from({ length: facts.length / 2 }, (_, i) => `${padEnd(facts[i], 38)}${facts[i + facts.length / 2]}`);
+    return box(rows, { title: numbered(index, 'ARCHIVE') });
+}
+
 function archivePanelLines(): string[] {
     const documented = TIMELINE_EVENTS.filter(e => e.kind === 'documented').length;
     const imagined = TIMELINE_EVENTS.length - documented;
@@ -114,8 +131,6 @@ function homeTitleBand(context: ScreenContext): string {
 }
 
 export function homeScreen(context: ScreenContext): string[] {
-    const pitch = 'A living museum of human achievement, twenty years back and twenty forward. '
-        + 'Collect the stories that helped humanity grow into the crew\'s shared journal.';
     const caption = '   ▲ PARIS 2026 · the portal is open · twenty years back, twenty forward';
     return [
         homeTitleBand(context),
@@ -124,10 +139,13 @@ export function homeScreen(context: ScreenContext): string[] {
         '',
         ...bigText('CHRONICLE  ARCHIVE', GOLD_GRADIENT).map(line => center(line)),
         '',
-        ...sideBySide(
-            { lines: [`${bold('History is')} ${bold(tone.gold('still happening.'))}`, ...wrap(pitch, 36)], options: { title: numbered(1, 'MISSION') } },
-            { lines: archivePanelLines(), options: { title: numbered(2, 'ARCHIVE') } },
-        ),
+        // The brief asks for the app's purpose in three lines: exactly three, full width.
+        ...box([
+            `${bold('History is')} ${bold(tone.gold('still happening.'))}`,
+            'A living museum of human achievement: twenty years back, twenty forward.',
+            'Collect its stories into one journal, shared by curl and the 3D museum.',
+        ], { title: numbered(1, 'MISSION') }),
+        ...archivePanel(2),
         ...commandsPanel(context, 3),
         ...navBar('home'),
     ];
@@ -231,6 +249,13 @@ function eraRoom(index: number, eraId: EraId, counts: CrewCounts | null): string
     return box(rows, { color: frame, title: roomTitle(index, era?.name ?? eraId, events, title) });
 }
 
+/** How to open one exhibit; the "(an id or a year)" hint is dropped when a long origin leaves no room. */
+function readOneLine(origin: string): string {
+    const line = `  ${tone.dim('read one →')} curl ${tone.amber(`${origin}/exhibit/2012`)}`;
+    const hint = ` ${tone.faint('(an id or a year)')}`;
+    return visibleWidth(line + hint) <= SCREEN_WIDTH ? line + hint : line;
+}
+
 export function timelineScreen(context: ScreenContext, counts: CrewCounts | null): string[] {
     // One room per historical era, as on the web timeline.
     const rooms = erasOnShow().flatMap((era, i) => eraRoom(i + 2, era.id, counts));
@@ -239,7 +264,7 @@ export function timelineScreen(context: ScreenContext, counts: CrewCounts | null
         '',
         ...box(timelineAxis(counts), { title: numbered(1, `THE LIVING TIMELINE · 2006 ↔ 2046 · ${TIMELINE_EVENTS.length} EXHIBITS`) }),
         ...rooms,
-        `  ${tone.dim('read one →')} curl ${tone.amber(`${context.host}/exhibit/`)}${tone.faint('<id or year>')}`,
+        readOneLine(context.origin),
         ...navBar('timeline'),
     ];
 }

@@ -155,7 +155,7 @@ and the browser got the normal site with status 200.
 | Server code | none (static only) | Vercel Routing Middleware |
 | Journal | per browser tab, lost on reload | shared crew journal in Redis, visible to curl and the 3D museum |
 | Website for browsers | the 3D museum | the same 3D museum, plus crew counts |
-| Tests | none | 25 `node:test` checks tied to the challenge rules |
+| Tests | none | 26 `node:test` checks tied to the challenge rules |
 | New npm dependencies | — | none |
 
 ---
@@ -243,7 +243,7 @@ what the crew has recovered.
 
 | Command | Screen | File |
 |---|---|---|
-| `curl SITE` or `/help` | Home: gold title band, a pixel-art hero (a time portal over the Paris skyline at dusk) with its violet caption band, block-letter logo, `¹MISSION` pitch beside `²ARCHIVE` stats, `³COMMANDS` table. Does not read the journal, so the elimination route never waits on Redis | `src/terminal/screens.ts` |
+| `curl SITE` or `/help` | Home: gold title band, a pixel-art hero (a time portal over the Paris skyline at dusk) with its violet caption band, block-letter logo, `¹MISSION` (the purpose in exactly three lines, as the brief asks), `²ARCHIVE` stats in two columns, `³COMMANDS` table. Does not read the journal, so the elimination route never waits on Redis | `src/terminal/screens.ts` |
 | `curl SITE/timeline` | `¹THE LIVING TIMELINE`: axis 2006 → 2046 with a braille sparkline of journal counts above it and "N / 36 achievements recovered by the crew"; then one room per era (Early Digital Age, The Connected Present, Future Projection) with rarity pips (◆ filled, ◇ empty) and a ★ column; the 2026 "you are here" row closes the Connected Present | `src/terminal/screens.ts` |
 | `curl SITE/exhibit/higgs` or `/exhibit/2012` | One exhibit: ASCII art for its category, era, big year, rarity with its note, gallery, text, source, crew stars (★ collected, ☆ empty), prev/next (the timeline at either end) | `src/terminal/exhibitScreen.ts`, `exhibitArt.ts` |
 | `curl SITE/journal` | The crew's shared journal: `¹PROGRESS` and `²BY WING` panels, `³COLLECTED` table with gradient bars, `⁴STILL IN THE ARCHIVE` | `src/terminal/journalScreen.ts` |
@@ -255,11 +255,14 @@ what the crew has recovered.
 
 Add `?plain` to any URL to strip all colour codes.
 
-The commands printed on screen use the real host of the request (`url.host`),
-so the jury can copy and paste them. The home `³COMMANDS` panel (also shown on
-the 404 page) prints full links instead (`url.origin`, e.g.
-`curl https://ragnarok.buildcom.tn/timeline`): the same URLs a browser opens
-on the website.
+Every command printed on screen is a full link built from the request
+(`url.origin`, e.g. `curl https://ragnarok.buildcom.tn/timeline`), so the jury
+can copy and paste it. A bare host would not work: curl then uses `http://`,
+and Vercel answers http with a 308 redirect to https before our code runs, so
+curl without `-L` only prints "Redirecting...". Full links are long, so
+`hintLines` drops a command under its label when the pair would pass 80
+columns. No screen prints `<placeholders>`; examples are concrete
+(`/exhibit/2012`, `-d "id=higgs"`).
 
 ### Layout rules (`src/terminal/ansi.ts`)
 
@@ -462,7 +465,8 @@ other way round.
 | Test | Challenge rule it protects |
 |---|---|
 | every screen ≤ 80 visible columns, `text/plain; charset=utf-8` (checked with a long Vercel hostname) | 80 columns, UTF-8 |
-| `/` has no HTML tags, has the pitch and every command path | elimination level |
+| `/` has no HTML tags, the purpose in exactly three lines, and every command as a full link | elimination level |
+| every printed `curl` command is a full `https://` link; no screen has a `<placeholder>` | pasteable commands |
 | a curl POST shows in `GET /api/journal`, a web POST shows in `curl /journal` | interaction visible on both sides |
 | unknown id → 400 and no write; collecting by year works | clean interaction |
 | store down → writes 503 with no stamp, reads still render | failure behaviour |

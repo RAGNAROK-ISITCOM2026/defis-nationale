@@ -83,7 +83,7 @@ function unknownAnswer(year: number, answer: string, context: ScreenContext): Re
         '',
         `  ${tone.red('✕')} ${answer ? `${tone.amber(`"${answer.slice(0, 30)}"`)} is not one of the choices.` : 'Send an answer.'} Pick a number:`,
         ...choices,
-        `  curl ${tone.amber(`-d "answer=1" ${context.host}/capsule/${year}`)}`,
+        `  curl ${tone.amber(`-d "answer=1" ${context.origin}/capsule/${year}`)}`,
         '',
     ] };
 }
@@ -118,7 +118,7 @@ async function renderAnswer(argument: string, request: Request, context: ScreenC
 async function renderPost(screen: string, argument: string, request: Request, context: ScreenContext, store: JournalStore): Promise<Rendering> {
     if (screen === 'capsule') return renderAnswer(argument, request, context, store);
     if (screen !== 'journal') {
-        return { status: 405, lines: ['', `  ${tone.red('✕')} Only /journal and /capsule accept -d. Try: curl ${tone.amber(`-d "id=higgs" ${context.host}/journal`)}`, ''] };
+        return { status: 405, lines: ['', `  ${tone.red('✕')} Only /journal and /capsule accept -d. Try: curl ${tone.amber(`-d "id=higgs" ${context.origin}/journal`)}`, ''] };
     }
     const token = await formField(request, 'id');
     const event = findExhibit(token);
