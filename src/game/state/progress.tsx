@@ -1,18 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CATEGORIES, TIMELINE_EVENTS, type Category } from '../data/timelineEvents';
 import type { ChallengeResult } from '../achievements/challenges';
+import { computeScore, rankFor, totalIn } from './scoring';
 
-/** Points awarded by the archive. */
-export const POINTS = { discovery: 100, journal: 25, categoryComplete: 250, allComplete: 1000 } as const;
-
-export const RANKS = [
-    { min: 0, title: 'Cadet Traveller' },
-    { min: 600, title: 'Field Archivist' },
-    { min: 1600, title: 'Time Cartographer' },
-    { min: 3000, title: 'Chrono Curator' },
-    { min: 4800, title: 'Keeper of the Archive' },
-    { min: 6500, title: 'Walker Between Worlds' },
-];
+// Points, ranks and scoring live in scoring.ts so the curl /profile screen uses the same rules.
+export { POINTS, RANKS, computeScore } from './scoring';
 
 type Progress = {
     traveller: string;
@@ -52,18 +44,6 @@ const load = (): Progress => {
 };
 
 const categoryOf = (id: string) => TIMELINE_EVENTS.find(e => e.id === id)?.category;
-const totalIn = (category: Category) => TIMELINE_EVENTS.filter(e => e.category === category).length;
-
-export function computeScore(discovered: Record<string, number>, journal: string[], challenges: Record<string, ChallengeResult> = {}) {
-    const ids = Object.keys(discovered);
-    let score = ids.length * POINTS.discovery + journal.length * POINTS.journal;
-    for (const c of Object.values(challenges)) if (c.won) score += c.points;
-    for (const category of CATEGORIES) {
-        if (ids.filter(id => categoryOf(id) === category).length === totalIn(category)) score += POINTS.categoryComplete;
-    }
-    if (ids.length === TIMELINE_EVENTS.length) score += POINTS.allComplete;
-    return score;
-}
 
 const ProgressContext = createContext<ProgressApi | null>(null);
 
@@ -110,11 +90,11 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
     const api = useMemo<ProgressApi>(() => {
         const score = computeScore(state.discovered, state.journal, state.challenges);
-        const index = RANKS.reduce((best, r, i) => (score >= r.min ? i : best), 0);
+        const rank = rankFor(score);
         return {
             ...state,
             score,
-            rank: { title: RANKS[index].title, next: RANKS[index + 1] },
+            rank: { title: rank.title, next: rank.next },
             categoryProgress: CATEGORIES.map(category => ({
                 category,
                 total: totalIn(category),

@@ -11,3 +11,12 @@ export function exhibitForYear(year: number): TimelineEvent {
     const reached = TIMELINE_EVENTS.filter(event => event.year <= year);
     return reached.length ? reached[reached.length - 1] : TIMELINE_EVENTS[0];
 }
+
+/**
+ * Which museum gallery an exhibit stands in (0 first room, 1 second, 2 last),
+ * by its place on the timeline. Names live with each language's strings.
+ */
+export function galleryIndex(event: TimelineEvent): 0 | 1 | 2 {
+    const index = TIMELINE_EVENTS.indexOf(event);
+    return index < 8 ? 0 : index < 16 ? 1 : 2;
+}

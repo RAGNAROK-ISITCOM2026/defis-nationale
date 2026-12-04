@@ -1,4 +1,4 @@
-import { CATEGORIES, TIMELINE_EVENTS, yearText, type Category, type TimelineEvent } from '../data/timelineEvents';
+import { CATEGORIES, TIMELINE_EVENTS, yearText, type Category, type TimelineEvent } from '../data/timelineEvents.ts';
 
 /**
  * Random "chrono challenges" that pop up after some discoveries.
