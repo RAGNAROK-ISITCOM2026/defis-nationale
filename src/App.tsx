@@ -1,15 +1,23 @@
-import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { IRefPhaserGame, PhaserGame } from './PhaserGame';
-import type { CapsuleCabin } from './game/scenes/CapsuleCabin';
 import { MuseumExperience } from './game/components/MuseumExperience';
 import { NeonCity } from './game/components/NeonCity';
-import { ChronoDial } from './game/components/ChronoDial';
 import { Link, useLocation } from 'react-router-dom';
 import { useProgress } from './game/state/progress';
 import { TIMELINE_EVENTS } from './game/data/timelineEvents';
+import { resumeMusic } from './game/achievements/sound';
+import { useLocalize } from './i18n/content';
+import { useT } from './i18n/i18n';
+import { LanguageSwitch } from './i18n/LanguageSwitch';
 
-type Phase = 'briefing' | 'access' | 'capsule' | 'in-transit' | 'museum';
-const ARCHIVE_TRANSMISSION = '“The past is not behind us. It is a place we can still visit — and the future is waiting to be written.”';
+type Phase = 'briefing' | 'access' | 'entrance' | 'opening' | 'museum';
+
+/** The three galleries of the museum, as listed at the entrance. */
+const WINGS = [
+    { key: 'digital', range: '2006 — 2014', count: TIMELINE_EVENTS.filter(e => e.year <= 2014).length },
+    { key: 'intelligence', range: '2016 — 2024', count: TIMELINE_EVENTS.filter(e => e.year > 2014 && e.year <= 2024).length },
+    { key: 'futures', range: '2026 — 2046', count: TIMELINE_EVENTS.filter(e => e.year > 2024).length },
+] as const;
 
 function App() {
     const phaserRef = useRef<IRefPhaserGame | null>(null);
@@ -17,13 +25,22 @@ function App() {
     const [name, setName] = useState('');
     const [phrase, setPhrase] = useState('');
     const progress = useProgress();
-    const { traveller, destination, setTraveller, setDestination } = progress;
+    const s = useT();
+    const localize = useLocalize();
+    const ARCHIVE_TRANSMISSION = s.access.transmission;
+    const { traveller, setTraveller } = progress;
     // Any page (/profile, /timeline, /exhibit/…) pauses the museum underneath it.
     const onPage = useLocation().pathname !== '/';
     const [error, setError] = useState('');
     const [transmissionText, setTransmissionText] = useState('');
     // Briefly show journal entries that friends sent through the API.
     const [remote, setRemote] = useState(progress.remoteNote);
+    // The soundtrack starts with the visitor's first click or key press (browser autoplay rules).
+    useEffect(() => {
+        const start = () => resumeMusic();
+        window.addEventListener('pointerdown', start); window.addEventListener('keydown', start);
+        return () => { window.removeEventListener('pointerdown', start); window.removeEventListener('keydown', start); };
+    }, []);
     useEffect(() => {
         if (!progress.remoteNote) return;
         setRemote(progress.remoteNote);
@@ -45,7 +62,7 @@ function App() {
             if (index >= ARCHIVE_TRANSMISSION.length) window.clearInterval(timer);
         }, 28);
         return () => window.clearInterval(timer);
-    }, [phase]);
+    }, [phase, ARCHIVE_TRANSMISSION]);
 
     const beginBriefing = () => {
         setPhase('access');
@@ -55,7 +72,7 @@ function App() {
     const submitAccess = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (!name.trim() || !phrase.trim()) {
-            setError('Both archive fields are required to continue.');
+            setError('required');
             return;
         }
         const identity = name.trim().replace(/\s+/g, ' ');
@@ -63,100 +80,89 @@ function App() {
         if (identity !== traveller) progress.reset();
         setTraveller(identity);
         setError('');
-        setPhase('capsule');
-        phaserRef.current?.scene?.scene.start('CapsuleCabin');
+        setPhase('entrance');
     };
 
-    const launchCapsule = () => {
-        const scene = phaserRef.current?.scene as CapsuleCabin | null;
-        scene?.beginTravel(destination);
-        setPhase('in-transit');
+    // No time machine: the visitor simply walks through the museum doors.
+    const enterMuseum = () => {
+        setPhase('opening');
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        window.setTimeout(() => {
-            phaserRef.current?.scene?.scene.stop();
-            setPhase('museum');
-        }, reducedMotion ? 120 : 1900);
+        window.setTimeout(() => setPhase('museum'), reducedMotion ? 120 : 1300);
     };
 
-    const displayYear = phase === 'briefing' || phase === 'access' ? 2046 : phase === 'capsule' ? 2026 : destination;
+    const displayYear = phase === 'briefing' || phase === 'access' ? '2046' : '2006 — 2046';
 
     return (
         <main className={`mission-shell${phase === 'museum' ? ' is-exploring' : ' is-neon'}`}>
             <div className="game-art" aria-hidden="true"><PhaserGame ref={phaserRef} /></div>
-            {(phase === 'briefing' || phase === 'access') && <NeonCity />}
+            {phase !== 'museum' && <NeonCity />}
             <div className="grain" aria-hidden="true" />
             <header className="topbar">
-                <a className="wordmark" href="#top" aria-label="Chronicle Archive home">
+                <a className="wordmark" href="#top" aria-label={s.topbar.homeAria}>
                     <span className="wordmark-seal">C<span>·</span>A</span>
-                    <span className="wordmark-copy">CHRONICLE ARCHIVE<small>INSTITUTE FOR LIVING HISTORY</small></span>
+                    <span className="wordmark-copy">{s.topbar.wordmark}<small>{s.topbar.tagline}</small></span>
                 </a>
                 <div className="topbar-right">
-                    <div className="topbar-status"><i /> ARCHIVE LINK STABLE <span>·</span> {displayYear}</div>
-                    <Link className="profile-chip" to="/profile" aria-label="Open your profile"><span>{(traveller || '?').charAt(0).toUpperCase()}</span>{progress.score.toLocaleString()} PTS</Link>
+                    <div className="topbar-status"><i /> {s.topbar.status} <span>·</span> {displayYear}</div>
+                    <LanguageSwitch />
+                    <Link className="profile-chip" to="/profile" aria-label={s.topbar.profileAria}><span>{(traveller || '?').charAt(0).toUpperCase()}</span>{progress.score.toLocaleString()} {s.topbar.pts}</Link>
                 </div>
             </header>
 
             <div className="mission-content" id="top">
                 {phase === 'briefing' && <section className="briefing panel neon-card" aria-labelledby="main-title">
-                    <div className="eyebrow"><span className="eyebrow-line" /> FIELD ACCESS / 01</div>
-                    <h1 id="main-title">History is<br /><em>still happening.</em></h1>
-                    <p className="intro-copy">Somewhere between what was and what might be, the archive has gone quiet. We need a curious mind to find out why.</p>
+                    <div className="eyebrow"><span className="eyebrow-line" /> {s.briefing.eyebrow}</div>
+                    <h1 id="main-title">{s.briefing.title1}<br /><em>{s.briefing.title2}</em></h1>
+                    <p className="intro-copy">{s.briefing.intro}</p>
                     <div className="mission-meta">
-                        <div><span>ASSIGNMENT</span><strong>The Living Timeline</strong></div>
-                        <div><span>WINDOW</span><strong>2006 <b>↔</b> 2046</strong></div>
-                        <div><span>STATUS</span><strong className="status-open">Awaiting a traveller</strong></div>
+                        <div><span>{s.briefing.assignment}</span><strong>{s.briefing.assignmentValue}</strong></div>
+                        <div><span>{s.briefing.window}</span><strong>2006 <b>↔</b> 2046</strong></div>
+                        <div><span>{s.briefing.status}</span><strong className="status-open">{s.briefing.statusValue}</strong></div>
                     </div>
-                    <button className="primary-button" onClick={beginBriefing}><span>Read your briefing</span><b aria-hidden="true">↗</b></button>
-                    <div className="micro-note"><span>⌁</span> A small step across time. Your story starts here.</div>
+                    <button className="primary-button" onClick={beginBriefing}><span>{s.briefing.button}</span><b aria-hidden="true">↗</b></button>
+                    <div className="micro-note"><span>⌁</span> {s.briefing.micro}</div>
                 </section>}
 
                 {phase === 'access' && <section className="access-card panel neon-card" aria-labelledby="access-title">
-                    <div className="eyebrow"><span className="eyebrow-line" /> FIELD BRIEFING / 02</div>
+                    <div className="eyebrow"><span className="eyebrow-line" /> {s.access.eyebrow}</div>
                     <div className="briefing-copy">
-                        <p className="transmission-label"><span className="signal-dot" /> INCOMING TRANSMISSION <span>00:04</span></p>
+                        <p className="transmission-label"><span className="signal-dot" /> {s.access.transmissionLabel} <span>00:04</span></p>
                         <p className="transmission-text" aria-label={ARCHIVE_TRANSMISSION} aria-live="polite">{transmissionText}<span className="typing-cursor" aria-hidden="true">▍</span></p>
-                        <p className="transmission-byline">— Curator’s note, recovered from 2046</p>
+                        <p className="transmission-byline">{s.access.byline}</p>
                     </div>
-                    <div className="section-rule"><span>IDENTIFY YOURSELF</span><i /></div>
-                    <h2 id="access-title">Who’s joining the expedition?</h2>
-                    <p className="form-hint">Your name will travel with you through the archive.</p>
+                    <div className="section-rule"><span>{s.access.rule}</span><i /></div>
+                    <h2 id="access-title">{s.access.title}</h2>
+                    <p className="form-hint">{s.access.hint}</p>
                     <form onSubmit={submitAccess}>
-                        <label htmlFor="traveller-name">TRAVELLER NAME</label>
-                        <input id="traveller-name" autoComplete="name" maxLength={32} placeholder="What should we call you?" value={name} onChange={e => setName(e.target.value)} />
-                        <label htmlFor="access-phrase">ARCHIVE ACCESS PHRASE</label>
-                        <input id="access-phrase" type="password" autoComplete="off" maxLength={64} placeholder="A phrase of your choosing" value={phrase} onChange={e => setPhrase(e.target.value)} />
-                        {error && <p className="form-error" role="alert">{error}</p>}
-                        <button className="primary-button form-submit" type="submit"><span>Unlock my field pass</span><b aria-hidden="true">↗</b></button>
+                        <label htmlFor="traveller-name">{s.access.nameLabel}</label>
+                        <input id="traveller-name" autoComplete="name" maxLength={32} placeholder={s.access.namePlaceholder} value={name} onChange={e => setName(e.target.value)} />
+                        <label htmlFor="access-phrase">{s.access.phraseLabel}</label>
+                        <input id="access-phrase" type="password" autoComplete="off" maxLength={64} placeholder={s.access.phrasePlaceholder} value={phrase} onChange={e => setPhrase(e.target.value)} />
+                        {error && <p className="form-error" role="alert">{s.access.error}</p>}
+                        <button className="primary-button form-submit" type="submit"><span>{s.access.submit}</span><b aria-hidden="true">↗</b></button>
                     </form>
-                    <p className="privacy-note"><span>◈</span> Your details stay in this session. No account is created.</p>
+                    <p className="privacy-note"><span>◈</span> {s.access.privacy}</p>
                 </section>}
 
-                {phase === 'capsule' && <section className="capsule-console panel neon-card" aria-labelledby="capsule-title">
-                    <div className="eyebrow"><span className="eyebrow-line" /> CHRONOCAPSULE / READY</div>
-                    <div className="capsule-grid">
-                        <div>
-                            <p className="capsule-welcome">TRAVELLER IDENTIFIED <strong>{traveller}</strong></p>
-                            <h2 id="capsule-title">Back in <em>2026.</em></h2>
-                            <p className="capsule-copy">The future you glimpsed is already beginning to fade. Set a destination and bring its story back.</p>
-                            <div className="coordinate-readout">
-                                <span>CURRENT COORDINATE</span><strong>2026 <i>·</i> PARIS</strong><b>CAPSULE SYSTEMS NOMINAL</b>
-                            </div>
-                        </div>
-                        <ChronoDial year={destination} />
-                    </div>
-                    <div className="destination-head"><label htmlFor="destination-year">SET DESTINATION YEAR</label><output htmlFor="destination-year">{destination}</output></div>
-                    <input className="year-slider" id="destination-year" type="range" min="2006" max="2046" step="1" value={destination} style={{ '--range-progress': `${((destination - 2006) / 40) * 100}%` } as CSSProperties} onChange={event => setDestination(Number(event.target.value))} aria-label="Choose a destination year" />
-                    <div className="year-marks"><button type="button" onClick={() => setDestination(2006)}>2006</button><button type="button" onClick={() => setDestination(2026)}>2026 · NOW</button><button type="button" onClick={() => setDestination(2046)}>2046</button></div>
-                    <button className="primary-button capsule-launch" onClick={launchCapsule}><span>Engage time drive</span><b aria-hidden="true">↗</b></button>
-                    <p className="capsule-footnote"><span>◈</span> YOUR FIELD NOTES WILL FOLLOW YOU</p>
+                {phase === 'entrance' && <section className="capsule-console entrance-panel panel neon-card" aria-labelledby="entrance-title">
+                    <div className="eyebrow"><span className="eyebrow-line" /> {s.entrance.eyebrow}</div>
+                    <p className="capsule-welcome">{s.entrance.registered} <strong>{traveller}</strong></p>
+                    <h2 id="entrance-title">{s.entrance.title1} <em>{s.entrance.title2}</em></h2>
+                    <p className="capsule-copy">{s.entrance.copy}</p>
+                    <ul className="entrance-wings" aria-label={s.entrance.galleriesAria}>
+                        {WINGS.map((wing, i) => <li key={wing.key}><span>{String(i + 1).padStart(2, '0')}</span><strong>{s.wings[wing.key]}</strong><small>{wing.range}</small><b>{s.entrance.exhibits(wing.count)}</b></li>)}
+                    </ul>
+                    <div className="entrance-facts"><span>{s.entrance.achievements(TIMELINE_EVENTS.length)}</span><i>·</i><span>{s.entrance.challenges}</span><i>·</i><span>{s.entrance.guides}</span></div>
+                    <button className="primary-button capsule-launch" onClick={enterMuseum}><span>{s.entrance.enter}</span><b aria-hidden="true">↗</b></button>
+                    <p className="capsule-footnote"><span>◈</span> {s.entrance.footnote}</p>
                 </section>}
 
-                {phase === 'in-transit' && <section className="arrival-panel panel neon-card" aria-live="polite">
-                    <div className="eyebrow"><span className="eyebrow-line" /> TEMPORAL TRANSIT</div>
+                {phase === 'opening' && <section className="arrival-panel panel neon-card" aria-live="polite">
+                    <div className="eyebrow"><span className="eyebrow-line" /> {s.opening.eyebrow}</div>
                     <div className="transit-orbit" aria-hidden="true"><i /><i /><i /></div>
-                    <p className="transmission-label"><span className="signal-dot" /> CAPSULE IN MOTION</p>
-                    <h2>Holding course<br /><em>for {destination}.</em></h2>
-                    <p className="capsule-copy">Keep your eyes on the horizon, {traveller}. The archive is coming into view.</p>
+                    <p className="transmission-label"><span className="signal-dot" /> {s.opening.lights}</p>
+                    <h2>{s.opening.title1}<br /><em>{s.opening.title2}</em></h2>
+                    <p className="capsule-copy">{s.opening.copy(traveller)}</p>
                     <div className="transit-progress"><i /></div>
                 </section>}
 
@@ -164,10 +170,10 @@ function App() {
 
             {phase === 'museum' && <MuseumExperience paused={onPage} />}
 
-            {remote && <div className="remote-toast" role="status" key={remote.at}><span>📡 SHARED JOURNAL</span><strong>{TIMELINE_EVENTS.find(e => e.id === remote.id)?.title}</strong><small>added by {remote.by} · +25 points</small></div>}
+            {remote && <div className="remote-toast" role="status" key={remote.at}><span>📡 {s.toast.shared}</span><strong>{(() => { const e = TIMELINE_EVENTS.find(x => x.id === remote.id); return e && localize(e).title; })()}</strong><small>{s.toast.addedBy(remote.by)}</small></div>}
 
-            <div className="side-index" aria-hidden="true"><span>COLLECTION 01</span><i /><span>THE HUMAN STORY</span></div>
-            <footer className="bottom-bar"><span>AN INTERACTIVE JOURNEY THROUGH TIME</span><span>48°51′ N &nbsp; 2°21′ E</span><span>SCROLL TO EXPLORE <b>↓</b></span></footer>
+            <div className="side-index" aria-hidden="true"><span>{s.chrome.collection}</span><i /><span>{s.chrome.story}</span></div>
+            <footer className="bottom-bar"><span>{s.chrome.journey}</span><span>48°51′ N &nbsp; 2°21′ E</span><span>{s.chrome.scroll} <b>↓</b></span></footer>
         </main>
     );
 }

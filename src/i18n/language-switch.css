@@ -1,0 +1,34 @@
+/* FR / EN language toggle — styled like the profile chip (neon pill, DM Mono). */
+.lang-switch {
+    position: relative; display: inline-flex; flex: none; padding: 3px; gap: 0;
+    border: 1px solid #62e3ff55; border-radius: 999px; background: #0b0820b3;
+    box-shadow: 0 0 14px #62e3ff1f inset; backdrop-filter: blur(6px);
+}
+.lang-switch button {
+    position: relative; z-index: 1; min-width: 34px; padding: 5px 9px; border: 0; border-radius: 999px;
+    background: transparent; color: #9fb7c9; cursor: pointer;
+    font: 600 10px 'DM Mono', monospace; letter-spacing: .14em; transition: color .25s ease;
+}
+.lang-switch button:hover { color: #e9fbff; }
+.lang-switch button.is-active { color: #07061a; }
+.lang-switch button:focus-visible { outline: 1px solid #62e3ff; outline-offset: 2px; }
+.lang-switch-glow {
+    position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px;
+    background: linear-gradient(90deg, #62e3ff, #b98cff); box-shadow: 0 0 12px #62e3ff88;
+    transition: transform .3s cubic-bezier(.2, .8, .2, 1);
+}
+.lang-switch-glow.is-en { transform: translateX(100%); }
+@media (prefers-reduced-motion: reduce) { .lang-switch-glow, .lang-switch button { transition: none; } }
+
+/* Placement on the archive pages and the exhibit card view. */
+.profile-head .lang-switch { margin-left: auto; }
+.profile-head .lang-switch + .profile-route { margin-left: 12px; }
+.route-card-stage > .lang-switch { position: absolute; z-index: 9; top: 18px; right: 22px; }
+
+@media (max-width: 700px) {
+    .lang-switch button { min-width: 30px; padding: 4px 7px; font-size: 9px; letter-spacing: .1em; }
+}
+
+/* Keep the top bar on one line now that it also holds the language toggle (French labels run longer). */
+.topbar-status, .profile-chip, .wordmark-copy, .wordmark-copy small { white-space: nowrap; }
+@media (max-width: 1020px) { .topbar-right .topbar-status { display: none; } }

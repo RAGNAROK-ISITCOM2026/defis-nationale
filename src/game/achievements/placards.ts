@@ -1,5 +1,12 @@
 import { yearText, type TimelineEvent } from '../data/timelineEvents';
 import { RARITY, rarityOf, type Era, type EraId } from './eras';
+import { drawPictureInBox, pictureFor } from './pictures';
+import { t } from '../../i18n/i18n';
+import { localizeEvent } from '../../i18n/content';
+
+/** Category and rarity names in the visitor's language. */
+const cat = (e: TimelineEvent) => t().categories[e.category];
+const rarityLabel = (e: TimelineEvent) => t().rarity[rarityOf(e)].label;
 
 /**
  * Canvas painters for the in-world achievement displays. Each era paints two
@@ -35,6 +42,19 @@ function speckle(ctx: Ctx, amount: number, x = 0, y = 0, w = PLACARD_W, h = PLAC
     const img = ctx.getImageData(x, y, w, h);
     for (let i = 0; i < img.data.length; i += 4) { const n = (rand() - 0.5) * amount; img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n; }
     ctx.putImageData(img, x, y);
+}
+
+/** The achievement's picture in a framed box (no-op until the picture has loaded). */
+function framedPicture(ctx: Ctx, e: TimelineEvent, x: number, y: number, w: number, h: number, frame: string, radius = 0, boost = 1) {
+    const pic = pictureFor(e.id); if (!pic) return false;
+    ctx.save(); ctx.shadowBlur = 0;
+    if (radius) { ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.clip(); }
+    drawPictureInBox(ctx, pic, x, y, w, h, { boost });
+    ctx.restore();
+    ctx.save(); ctx.strokeStyle = frame; ctx.lineWidth = 3; ctx.shadowColor = frame; ctx.shadowBlur = 12;
+    if (radius) { ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.stroke(); } else ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+    return true;
 }
 
 const pips = (event: TimelineEvent, on: string, off: string) => {
@@ -82,7 +102,7 @@ const ancientRevealed: Painter = (ctx, e, era) => {
     carvedFrame(ctx, era.palette.accent);
     ctx.textAlign = 'center';
     ctx.fillStyle = era.palette.accent; ctx.font = '700 26px Cinzel, Georgia, serif';
-    ctx.fillText(`ANNO ${roman(Math.abs(e.year))}${e.year < 0 ? ' A.C.N.' : ''}  ·  ${e.category}`, PLACARD_W / 2, 140);
+    ctx.fillText(`${t().placard.anno} ${roman(Math.abs(e.year))}${e.year < 0 ? ' A.C.N.' : ''}  ·  ${cat(e)}`, PLACARD_W / 2, 140);
     // Engraved title: a light offset under dark ink reads as cut into the surface.
     ctx.font = '700 58px Cinzel, Georgia, serif';
     ctx.fillStyle = 'rgba(255,240,210,0.55)'; wrap(ctx, e.title.toUpperCase(), PLACARD_W / 2 + 2, 232, 1000, 70, 2);
@@ -92,7 +112,7 @@ const ancientRevealed: Painter = (ctx, e, era) => {
     ctx.font = '30px "EB Garamond", Georgia, serif'; ctx.fillStyle = era.palette.ink;
     wrap(ctx, e.detail, PLACARD_W / 2, y2 + 62, 960, 40, 5);
     ctx.font = '700 22px Cinzel, Georgia, serif'; ctx.fillStyle = era.palette.accent;
-    ctx.fillText(`${RARITY[rarityOf(e)].label.toUpperCase()}   ${pips(e, '◆', '◇')}`, PLACARD_W / 2, PLACARD_H - 100);
+    ctx.fillText(`${rarityLabel(e).toUpperCase()}   ${pips(e, '◆', '◇')}`, PLACARD_W / 2, PLACARD_H - 100);
     ctx.textAlign = 'left';
 };
 
@@ -103,8 +123,8 @@ const ancientDormant: Painter = (ctx, e, era) => {
     ctx.textAlign = 'center'; ctx.fillStyle = '#7a5428'; ctx.font = '700 64px Cinzel, Georgia, serif';
     ctx.fillText(yearText(e), PLACARD_W / 2, 560);
     ctx.font = 'italic 32px "EB Garamond", Georgia, serif'; ctx.fillStyle = '#6b4c28';
-    ctx.fillText('An inscription waits beneath the dust', PLACARD_W / 2, 620);
-    ctx.font = '700 20px Cinzel, Georgia, serif'; ctx.fillStyle = era.palette.accent; ctx.fillText('PRESS  F  TO  UNEARTH', PLACARD_W / 2, 690);
+    ctx.fillText(t().placard.inscription, PLACARD_W / 2, 620);
+    ctx.font = '700 20px Cinzel, Georgia, serif'; ctx.fillStyle = era.palette.accent; ctx.fillText(t().placard.unearth, PLACARD_W / 2, 690);
     ctx.textAlign = 'left';
 };
 
@@ -131,34 +151,50 @@ const digitalRevealed: Painter = (ctx, e, era) => {
     ctx.shadowColor = p.glow; ctx.shadowBlur = 14;
     ctx.fillStyle = p.muted; ctx.font = '34px VT323, "DM Mono", monospace';
     ctx.fillText(`C:\\ARCHIVE\\${e.year}\\${e.id.toUpperCase().replace(/-/g, '_')}.REC`, 70, 92);
-    ctx.fillText(`[${RARITY[rarityOf(e)].label.toUpperCase()}] ${pips(e, '█', '░')}`, 900, 92);
+    ctx.fillText(`[${rarityLabel(e).toUpperCase()}] ${pips(e, '█', '░')}`, 900, 92);
     ctx.fillStyle = p.accent; ctx.fillRect(70, 110, PLACARD_W - 140, 3);
+    // The record's picture, on the right of the screen.
+    const pic = framedPicture(ctx, e, 700, 132, 510, 390, p.accent);
+    const col = pic ? 600 : 1140;
+    ctx.shadowColor = p.glow; ctx.shadowBlur = 14;
     ctx.fillStyle = p.accent; ctx.font = '112px VT323, "DM Mono", monospace'; ctx.fillText(yearText(e), 70, 220);
-    ctx.fillStyle = p.muted; ctx.font = '34px VT323, "DM Mono", monospace'; ctx.fillText(`> ${e.category}`, 70, 262);
+    ctx.fillStyle = p.muted; ctx.font = '34px VT323, "DM Mono", monospace'; ctx.fillText(`> ${cat(e)}`, 70, 262);
     ctx.fillStyle = p.ink; ctx.font = '64px VT323, "DM Mono", monospace';
-    let y = wrap(ctx, e.title.toUpperCase(), 70, 340, 1140, 58, 2);
+    let y = wrap(ctx, e.title.toUpperCase(), 70, 340, col, 58, 3);
     ctx.fillStyle = p.accent; ctx.font = '40px VT323, "DM Mono", monospace';
-    y = wrap(ctx, `> ${e.description}`, 70, y + 58, 1140, 40, 2);
+    y = wrap(ctx, `> ${e.description}`, 70, y + 58, col, 40, 2);
     ctx.fillStyle = p.ink; ctx.font = '34px VT323, "DM Mono", monospace';
-    wrap(ctx, e.detail, 70, y + 52, 1140, 34, 5);
+    wrap(ctx, e.detail, 70, Math.max(y + 52, pic ? 566 : 0), 1140, 34, pic ? 3 : 5);
     ctx.fillStyle = p.muted; ctx.font = '30px VT323, "DM Mono", monospace';
-    ctx.fillText('DATA INTEGRITY [██████████░] 98%      READY_', 70, PLACARD_H - 50);
+    ctx.fillText(t().placard.integrity, 70, PLACARD_H - 50);
     ctx.shadowBlur = 0;
     crtOverlay(ctx);
 };
 
 const digitalDormant: Painter = (ctx, e, era) => {
     crtBase(ctx, 'rgba(30,90,60,0.18)');
-    // Static noise.
+    const p = era.palette;
+    // The picture is visible from the start, so visitors can tell what the record is about.
+    const pic = framedPicture(ctx, e, 700, 132, 510, 390, p.muted);
+    // Light static over the whole screen.
     const img = ctx.getImageData(0, 0, PLACARD_W, PLACARD_H);
-    for (let i = 0; i < img.data.length; i += 4) { const n = rand() * 70; img.data[i] += n * 0.5; img.data[i + 1] += n; img.data[i + 2] += n * 0.7; }
+    for (let i = 0; i < img.data.length; i += 4) { const n = rand() * (pic ? 26 : 70); img.data[i] += n * 0.5; img.data[i + 1] += n; img.data[i + 2] += n * 0.7; }
     ctx.putImageData(img, 0, 0);
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(250, 250, 780, 300);
-    ctx.strokeStyle = era.palette.muted; ctx.lineWidth = 3; ctx.strokeRect(250, 250, 780, 300);
-    ctx.shadowColor = era.palette.glow; ctx.shadowBlur = 12; ctx.textAlign = 'center';
-    ctx.fillStyle = era.palette.ink; ctx.font = '96px VT323, "DM Mono", monospace'; ctx.fillText('NO SIGNAL', PLACARD_W / 2, 375);
-    ctx.fillStyle = era.palette.accent; ctx.font = '44px VT323, "DM Mono", monospace'; ctx.fillText(`RECORD ${yearText(e)} · ENCRYPTED`, PLACARD_W / 2, 440);
-    ctx.fillStyle = era.palette.muted; ctx.font = '36px VT323, "DM Mono", monospace'; ctx.fillText('PRESS [F] TO DECODE', PLACARD_W / 2, 500);
+    ctx.shadowColor = p.glow; ctx.shadowBlur = 12;
+    if (pic) {
+        ctx.fillStyle = p.accent; ctx.font = '120px VT323, "DM Mono", monospace'; ctx.fillText(yearText(e), 70, 240);
+        ctx.fillStyle = p.ink; ctx.font = '72px VT323, "DM Mono", monospace'; ctx.fillText(t().placard.noSignal, 70, 340);
+        ctx.fillStyle = p.accent; ctx.font = '40px VT323, "DM Mono", monospace'; ctx.fillText(t().placard.encrypted, 70, 400);
+        ctx.fillStyle = p.muted; ctx.font = '36px VT323, "DM Mono", monospace'; ctx.fillText(`${t().placard.decode}_`, 70, 470);
+        ctx.fillStyle = p.muted; ctx.font = '30px VT323, "DM Mono", monospace'; ctx.fillText(`> ${cat(e)}`, 70, 640);
+    } else {
+        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(250, 250, 780, 300);
+        ctx.strokeStyle = p.muted; ctx.lineWidth = 3; ctx.strokeRect(250, 250, 780, 300);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = p.ink; ctx.font = '96px VT323, "DM Mono", monospace'; ctx.fillText(t().placard.noSignal, PLACARD_W / 2, 375);
+        ctx.fillStyle = p.accent; ctx.font = '44px VT323, "DM Mono", monospace'; ctx.fillText(t().placard.recordEncrypted(yearText(e)), PLACARD_W / 2, 440);
+        ctx.fillStyle = p.muted; ctx.font = '36px VT323, "DM Mono", monospace'; ctx.fillText(t().placard.decode, PLACARD_W / 2, 500);
+    }
     ctx.shadowBlur = 0; ctx.textAlign = 'left';
     crtOverlay(ctx);
 };
@@ -179,22 +215,33 @@ const modernRevealed: Painter = (ctx, e, era) => {
     glass(ctx, 0.62);
     const p = era.palette;
     ctx.fillStyle = p.accent; ctx.font = '600 24px "DM Mono", monospace';
-    ctx.fillText(`${e.category}   ·   ${RARITY[rarityOf(e)].label.toUpperCase()} ${pips(e, '●', '○')}`, 80, 104);
+    ctx.fillText(`${cat(e)}   ·   ${rarityLabel(e).toUpperCase()} ${pips(e, '●', '○')}`, 80, 104);
+    // The picture sits behind the glass on the right.
+    const pic = framedPicture(ctx, e, 700, 120, 500, 400, 'rgba(220,240,255,0.7)', 22);
+    const col = pic ? 590 : 1110;
     ctx.fillStyle = p.ink; ctx.font = '600 120px "DM Sans", Arial, sans-serif'; ctx.fillText(yearText(e), 76, 236);
     ctx.font = '600 52px "DM Sans", Arial, sans-serif';
-    let y = wrap(ctx, e.title, 80, 316, 1110, 60, 2);
+    let y = wrap(ctx, e.title, 80, 316, col, 60, 3);
     ctx.fillStyle = p.accent; ctx.font = '34px "DM Sans", Arial, sans-serif';
-    y = wrap(ctx, e.description, 80, y + 60, 1110, 44, 2);
+    y = wrap(ctx, e.description, 80, y + 60, col, 44, 2);
     ctx.fillStyle = p.muted; ctx.font = '29px "DM Sans", Arial, sans-serif';
-    wrap(ctx, e.detail, 80, y + 54, 1110, 40, 5);
+    wrap(ctx, e.detail, 80, Math.max(y + 54, pic ? 572 : 0), 1110, 40, pic ? 4 : 5);
 };
 
 const modernDormant: Painter = (ctx, e, era) => {
     glass(ctx, 0.5);
+    const pic = framedPicture(ctx, e, 700, 120, 500, 400, 'rgba(220,240,255,0.55)', 22);
+    if (pic) {
+        ctx.fillStyle = 'rgba(244,247,255,0.9)'; ctx.font = '600 150px "DM Sans", Arial, sans-serif'; ctx.fillText(yearText(e), 76, 280);
+        ctx.fillStyle = era.palette.accent; ctx.font = '600 26px "DM Mono", monospace'; ctx.fillText(t().placard.encryptedRecord, 82, 350);
+        ctx.fillStyle = era.palette.muted; ctx.font = '32px "DM Sans", Arial, sans-serif'; wrap(ctx, t().placard.decrypt, 82, 410, 560, 42, 2);
+        ctx.fillStyle = era.palette.muted; ctx.font = '600 22px "DM Mono", monospace'; ctx.fillText(cat(e), 82, 640);
+        return;
+    }
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(244,247,255,0.85)'; ctx.font = '600 150px "DM Sans", Arial, sans-serif'; ctx.fillText(yearText(e), PLACARD_W / 2, 400);
-    ctx.fillStyle = era.palette.accent; ctx.font = '600 26px "DM Mono", monospace'; ctx.fillText('ENCRYPTED RECORD', PLACARD_W / 2, 480);
-    ctx.fillStyle = era.palette.muted; ctx.font = '30px "DM Sans", Arial, sans-serif'; ctx.fillText('Step closer and press F to decrypt', PLACARD_W / 2, 540);
+    ctx.fillStyle = era.palette.accent; ctx.font = '600 26px "DM Mono", monospace'; ctx.fillText(t().placard.encryptedRecord, PLACARD_W / 2, 480);
+    ctx.fillStyle = era.palette.muted; ctx.font = '30px "DM Sans", Arial, sans-serif'; ctx.fillText(t().placard.decrypt, PLACARD_W / 2, 540);
     ctx.textAlign = 'left';
 };
 
@@ -225,11 +272,13 @@ const futureRevealed: Painter = (ctx, e, era) => {
     ctx.strokeStyle = p.accent; ctx.lineWidth = 3;
     // Cut-corner outline.
     ctx.beginPath(); ctx.moveTo(60, 20); ctx.lineTo(PLACARD_W - 20, 20); ctx.lineTo(PLACARD_W - 20, PLACARD_H - 60); ctx.lineTo(PLACARD_W - 60, PLACARD_H - 20); ctx.lineTo(20, PLACARD_H - 20); ctx.lineTo(20, 60); ctx.closePath(); ctx.stroke();
-    reticle(ctx, 210, 260, 120, p.accent, (e.year - 2006) / 40);
-    ctx.textAlign = 'center'; ctx.fillStyle = p.ink; ctx.font = '700 64px Orbitron, sans-serif'; ctx.fillText(yearText(e), 210, 284);
-    ctx.font = '700 20px Orbitron, sans-serif'; ctx.fillStyle = p.accent; ctx.fillText(pips(e, '◆', '◇'), 210, 470); ctx.fillText(RARITY[rarityOf(e)].label.toUpperCase(), 210, 504);
+    // The transmission's picture fills the left column; the year sits beneath it.
+    const pic = framedPicture(ctx, e, 44, 44, 356, 440, p.accent, 0, 1.45);
+    if (!pic) reticle(ctx, 210, 260, 120, p.accent, (e.year - 2006) / 40);
+    ctx.textAlign = 'center'; ctx.fillStyle = p.ink; ctx.font = '700 64px Orbitron, sans-serif'; ctx.fillText(yearText(e), 222, pic ? 566 : 284);
+    ctx.font = '700 20px Orbitron, sans-serif'; ctx.fillStyle = p.accent; ctx.fillText(pips(e, '◆', '◇'), 220, pic ? 620 : 470); ctx.fillText(rarityLabel(e).toUpperCase(), 220, pic ? 654 : 504);
     ctx.textAlign = 'left';
-    ctx.fillStyle = p.accent; ctx.font = '600 24px "DM Mono", monospace'; ctx.fillText(`TRANSMISSION · ${e.category} · IMAGINED`, 420, 110);
+    ctx.fillStyle = p.accent; ctx.font = '600 24px "DM Mono", monospace'; ctx.fillText(t().placard.transmission(cat(e)), 420, 110);
     ctx.fillStyle = p.ink; ctx.font = '700 52px Orbitron, sans-serif';
     let y = wrap(ctx, e.title.toUpperCase(), 420, 190, 800, 62, 3);
     ctx.fillStyle = p.accent; ctx.font = '34px "DM Sans", Arial, sans-serif';
@@ -242,11 +291,13 @@ const futureRevealed: Painter = (ctx, e, era) => {
 const futureDormant: Painter = (ctx, e, era) => {
     ctx.clearRect(0, 0, PLACARD_W, PLACARD_H);
     hexGrid(ctx, 0.05);
+    const pic = framedPicture(ctx, e, 44, 44, 356, 440, 'rgba(98,227,255,0.7)', 0, 1.45);
+    const cx = pic ? 830 : PLACARD_W / 2;
     ctx.shadowColor = era.palette.glow; ctx.shadowBlur = 16;
-    reticle(ctx, PLACARD_W / 2, 330, 150, 'rgba(98,227,255,0.6)', 0.15);
-    ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(216,251,255,0.8)'; ctx.font = '700 72px Orbitron, sans-serif'; ctx.fillText(yearText(e), PLACARD_W / 2, 356);
-    ctx.fillStyle = era.palette.accent; ctx.font = '700 28px Orbitron, sans-serif'; ctx.fillText('SIGNAL FROM THE FUTURE', PLACARD_W / 2, 620);
-    ctx.font = '26px "DM Mono", monospace'; ctx.fillStyle = 'rgba(216,251,255,0.7)'; ctx.fillText('PRESS F TO MATERIALISE', PLACARD_W / 2, 670);
+    reticle(ctx, cx, 300, 150, 'rgba(98,227,255,0.6)', 0.15);
+    ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(216,251,255,0.8)'; ctx.font = '700 72px Orbitron, sans-serif'; ctx.fillText(yearText(e), cx, 326);
+    ctx.fillStyle = era.palette.accent; ctx.font = '700 28px Orbitron, sans-serif'; ctx.fillText(t().placard.future, cx, 590);
+    ctx.font = '26px "DM Mono", monospace'; ctx.fillStyle = 'rgba(216,251,255,0.7)'; ctx.fillText(t().placard.materialise, cx, 640);
     ctx.shadowBlur = 0; ctx.textAlign = 'left';
 };
 
@@ -261,6 +312,7 @@ export function paint(canvas: HTMLCanvasElement, state: 'dormant' | 'revealed', 
     seed = 11 + event.year;
     const ctx = canvas.getContext('2d')!;
     ctx.save(); ctx.clearRect(0, 0, PLACARD_W, PLACARD_H);
-    PAINTERS[era.id][state](ctx, event, era);
+    // Painted in the current language; displays.ts repaints when it changes.
+    PAINTERS[era.id][state](ctx, localizeEvent(event), era);
     ctx.restore();
 }

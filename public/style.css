@@ -531,3 +531,16 @@ form input:focus { border-color: #cbb17d; outline: none; }
 }
 @keyframes overlay-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 9px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
 .museum-game { overflow: clip; }
+
+/* Museum entrance (page 3): the three galleries instead of a time machine. */
+.is-neon .entrance-panel.neon-card { width: 600px; }
+.entrance-wings { display: grid; gap: 8px; margin: 18px 0 12px; padding: 0; list-style: none; }
+.entrance-wings li { display: grid; grid-template-columns: 34px 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 12px; padding: 11px 14px; border: 1px solid #62e3ff26; border-radius: 10px; background: linear-gradient(90deg, #62e3ff0d, #7b4dff0a); }
+.entrance-wings li:last-child { border-color: #b98cff40; background: linear-gradient(90deg, #b98cff14, #62e3ff0a); }
+.entrance-wings span { grid-row: 1 / span 2; color: #ffb347; font: 700 15px Orbitron, sans-serif; text-shadow: 0 0 10px #ff9a4a88; }
+.entrance-wings strong { color: #f3ecff; font: 600 15px "DM Sans", sans-serif; }
+.entrance-wings small { grid-column: 2; color: #a99bd0; font: 10px "DM Mono", monospace; letter-spacing: .12em; }
+.entrance-wings b { grid-column: 3; grid-row: 1 / span 2; color: #62e3ff; font: 10px "DM Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
+.entrance-facts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 16px; color: #a99bd0; font: 9px "DM Mono", monospace; letter-spacing: .14em; }
+.entrance-facts i { color: #ffb347; font-style: normal; }
+@media (max-width: 640px) { .is-neon .entrance-panel.neon-card { width: 100%; } .entrance-wings li { grid-template-columns: 28px 1fr; } .entrance-wings b { grid-column: 2; grid-row: auto; } }

@@ -1,8 +1,12 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { sfx } from './sound';
+import { useT } from '../../i18n/i18n';
 
 /** 2046: the archive reaches another dimension. The story pauses here… to be continued. */
 export function Finale({ found, total, onClose }: { found: number; total: number; onClose: () => void }) {
+    const s = useT();
+    useEffect(() => { sfx.finale(); }, []);
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
         window.addEventListener('keydown', onKey);
@@ -16,15 +20,15 @@ export function Finale({ found, total, onClose }: { found: number; total: number
             </div>
             <div className="finale-rift" aria-hidden="true"><i /><i /><i /></div>
             <div className="finale-copy">
-                <p className="finale-year">2046 · SIGNAL FROM BEYOND</p>
-                <h1 id="finale-title">Another universe<br /><em>is listening.</em></h1>
-                <p>The archive has found a door it cannot open alone. Somewhere beside our timeline, another history is being written, maybe by another you.</p>
-                <p className="finale-stats">{found} / {total} achievements recovered</p>
-                <p className="finale-tbc">TO BE CONTINUED</p>
-                <p className="finale-next">Chapter II · The Multiverse</p>
+                <p className="finale-year">{s.finale.year}</p>
+                <h1 id="finale-title">{s.finale.title1}<br /><em>{s.finale.title2}</em></h1>
+                <p>{s.finale.body}</p>
+                <p className="finale-stats">{s.finale.stats(found, total)}</p>
+                <p className="finale-tbc">{s.finale.tbc}</p>
+                <p className="finale-next">{s.finale.next}</p>
                 <div className="finale-actions">
-                    <button onClick={onClose}>Return to the archive</button>
-                    <Link to="/timeline" onClick={onClose}>View the timeline ↗</Link>
+                    <button onClick={onClose}>{s.finale.back}</button>
+                    <Link to="/timeline" onClick={onClose}>{s.finale.timeline}</Link>
                 </div>
             </div>
         </div>

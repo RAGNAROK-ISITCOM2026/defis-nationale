@@ -14,7 +14,10 @@ export interface TimelineEvent {
     kind: 'documented' | 'imagined';
     /** How important the achievement is; drives its rarity badge. Defaults to 'rare'. */
     rarity?: 'common' | 'rare' | 'epic' | 'legendary';
+    /** A link to read more: the real record, or the real-world science behind an imagined future. */
     source?: string;
+    /** Optional bullet list of key capabilities, shown on the achievement card. */
+    highlights?: string[];
 }
 
 export const CATEGORIES: Category[] = ['TECHNOLOGY & AI', 'MEDICINE & BIOTECH', 'SPACE & ASTRONOMY', 'PHYSICS', 'FUTURES'];

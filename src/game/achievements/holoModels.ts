@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { onLangChange } from '../../i18n/i18n';
 
 /**
  * Free-standing holograms of human achievements (a phone, an atom, a sky taxi…)
@@ -183,7 +184,7 @@ function labelSprite(text: string, sub: string, color: string) {
 }
 
 /** A projector pedestal with a floating hologram of `kind` and a caption. */
-export function buildHoloModel(kind: HoloKind, caption: string, year: string, color: string, projectorMat: THREE.Material): HoloModel {
+export function buildHoloModel(kind: HoloKind, caption: () => string, year: string, color: string, projectorMat: THREE.Material): HoloModel {
     const group = new THREE.Group();
     const k = holoKit(color);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.5, 40), projectorMat); base.position.y = 0.25; group.add(base);
@@ -194,9 +195,9 @@ export function buildHoloModel(kind: HoloKind, caption: string, year: string, co
 
     const { root, spinners } = MODELS[kind](k);
     const holder = new THREE.Group(); holder.position.y = 1.55; holder.add(root); group.add(holder);
-    const label = labelSprite(year, caption, color); label.position.y = 2.45; group.add(label);
+    const label = labelSprite(year, caption(), color); label.position.y = 2.45; group.add(label);
 
-    const art = hologramArtwork(kind, caption, year, color);
+    const art = hologramArtwork(kind, caption(), year, color);
     const artPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.08), new THREE.MeshBasicMaterial({ map: art, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
     artPanel.position.set(-0.88, 1.6, 0.08); group.add(artPanel);
     const artFrame = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 1.14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -207,6 +208,13 @@ export function buildHoloModel(kind: HoloKind, caption: string, year: string, co
     for (let i = 0; i < count; i++) { const a = Math.random() * Math.PI * 2, r = 0.2 + Math.random() * 0.5; pts[i * 3] = Math.cos(a) * r; pts[i * 3 + 1] = 0.55 + Math.random() * 1.6; pts[i * 3 + 2] = Math.sin(a) * r; }
     const particles = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pts, 3)), new THREE.PointsMaterial({ color, size: 0.025, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
     group.add(particles);
+
+    // Redraw the caption textures when the visitor switches between French and English.
+    const stopLang = onLangChange(() => {
+        const next = labelSprite(year, caption(), color);
+        label.material.map?.dispose(); label.material.map = next.material.map; label.material.needsUpdate = true; next.material.dispose();
+        artPanel.material.map?.dispose(); artPanel.material.map = hologramArtwork(kind, caption(), year, color); artPanel.material.needsUpdate = true;
+    });
 
     const phase = Math.random() * 10;
     return {
@@ -226,7 +234,7 @@ export function buildHoloModel(kind: HoloKind, caption: string, year: string, co
         dispose: () => {
             group.traverse(o => { if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Points) o.geometry.dispose(); });
             [k.fill, k.solid, k.line, beamMat, (particles.material as THREE.Material), label.material, artPanel.material, artFrame.material].forEach(m => m.dispose());
-            label.material.map?.dispose(); art.dispose();
+            stopLang(); label.material.map?.dispose(); artPanel.material.map?.dispose();
         },
     };
 }
