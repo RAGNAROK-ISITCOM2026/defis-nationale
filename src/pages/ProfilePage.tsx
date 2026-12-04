@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { TIMELINE_EVENTS, yearText } from '../game/data/timelineEvents';
 import { POINTS, RANKS, useProgress } from '../game/state/progress';
+import { eraOf, RARITY, rarityOf } from '../game/achievements/eras';
 
 const minutesSince = (t: number) => Math.max(1, Math.round((Date.now() - t) / 60000));
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -56,6 +57,7 @@ export function ProfilePage() {
                     <section className="profile-stats">
                         <div className="profile-card"><span className="profile-label">DISCOVERED</span><strong>{found}<i>/{TIMELINE_EVENTS.length}</i></strong></div>
                         <div className="profile-card"><span className="profile-label">IN JOURNAL</span><strong>{p.journal.length}</strong></div>
+                        <div className="profile-card"><span className="profile-label">CHALLENGES WON</span><strong>{Object.values(p.challenges).filter(c => c.won).length}<i>/{Object.keys(p.challenges).length}</i></strong></div>
                         <div className="profile-card"><span className="profile-label">WINGS COMPLETE</span><strong>{completeCategories}<i>/{p.categoryProgress.length}</i></strong></div>
                     </section>
 
@@ -72,6 +74,7 @@ export function ProfilePage() {
                             <ul className="points-guide">
                                 <li><b>+{POINTS.discovery}</b> discover an achievement</li>
                                 <li><b>+{POINTS.journal}</b> add it to your journal</li>
+                                <li><b>+100–200</b> win a chrono challenge</li>
                                 <li><b>+{POINTS.categoryComplete}</b> complete a whole field</li>
                                 <li><b>+{POINTS.allComplete}</b> discover all {TIMELINE_EVENTS.length}</li>
                             </ul>
@@ -83,10 +86,11 @@ export function ProfilePage() {
                                 {TIMELINE_EVENTS.map(e => {
                                     const at = p.discovered[e.id];
                                     return (
-                                        <li key={e.id} className={at ? 'is-found' : 'is-locked'}>
+                                        <li key={e.id} className={`era-${eraOf(e).id} ${at ? 'is-found' : 'is-locked'}`}>
                                             <span className="log-year">{yearText(e)}</span>
                                             <div className="log-body">
                                                 <strong>{at ? e.title : 'Undiscovered achievement'}</strong>
+                                                <span className="log-rarity" title={`${RARITY[rarityOf(e)].label} · ${eraOf(e).name}`}>{Array.from({ length: 4 }, (_, i) => <i key={i} className={i < RARITY[rarityOf(e)].pips ? 'on' : ''} />)}<em>{RARITY[rarityOf(e)].label} · {eraOf(e).name}</em></span>
                                                 <small>{at ? `${e.category} · found at ${clock(at)}${p.journal.includes(e.id) ? ' · in journal' : ''}` : `${e.category} · walk the galleries to find it`}</small>
                                             </div>
                                             <span className="log-points">{at ? `+${POINTS.discovery}` : '🔒'}</span>
